@@ -10,6 +10,7 @@
  */
 
 use App\Controller\DashboardController;
+use App\Middleware\RoleMiddleware;
 use App\Controller\AuthController;
 use App\Controller\HomeController;
 use App\Controller\PostController;
@@ -64,4 +65,14 @@ $router->group('', function (Router $router) {
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class
+]);
+
+$router->group('', function (Router $router) {
+    $router->get('/admin-test', function () {
+        echo 'Bienvenue dans la zone ADMIN !';
+    });
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+    new RoleMiddleware(['ADMIN'])
 ]);
