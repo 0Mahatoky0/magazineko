@@ -10,6 +10,9 @@
  */
 
 use App\Controller\DashboardController;
+use App\Controller\CategoryController;
+use App\Controller\ProductController;
+use App\Controller\CustomerController;
 use App\Middleware\RoleMiddleware;
 use App\Controller\AuthController;
 use App\Controller\HomeController;
@@ -75,4 +78,81 @@ $router->group('', function (Router $router) {
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class,
     new RoleMiddleware(['ADMIN'])
+]);
+
+
+$customerController = new CustomerController();
+
+$router->group('', function (Router $router) use ($customerController) {
+
+    $router->get('/customers', [
+        $customerController,
+        'index'
+    ]);
+
+    $router->get('/customers/create', [
+        $customerController,
+        'create'
+    ]);
+
+    $router->post('/customers', [
+        $customerController,
+        'store'
+    ]);
+
+    $router->get('/customers/@id:[0-9]+', [
+        $customerController,
+        'show'
+    ]);
+
+    $router->get('/customers/@id:[0-9]+/edit', [
+        $customerController,
+        'edit'
+    ]);
+
+    $router->post('/customers/@id:[0-9]+/update', [
+        $customerController,
+        'update'
+    ]);
+
+    $router->post('/customers/@id:[0-9]+/delete', [
+        $customerController,
+        'delete'
+    ]);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
+]);
+
+$categoryController = new CategoryController();
+
+$router->group('', function (Router $router) use ($categoryController) {
+    $router->get('/categories', [$categoryController, 'index']);
+    $router->get('/categories/create', [$categoryController, 'create']);
+    $router->post('/categories', [$categoryController, 'store']);
+
+    $router->get('/categories/@id:[0-9]+/edit', [$categoryController, 'edit']);
+    $router->post('/categories/@id:[0-9]+/update', [$categoryController, 'update']);
+    $router->post('/categories/@id:[0-9]+/delete', [$categoryController, 'delete']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
+]);
+
+$productController = new ProductController();
+
+$router->group('', function (Router $router) use ($productController) {
+    $router->get('/products', [$productController, 'index']);
+    $router->get('/products/create', [$productController, 'create']);
+    $router->post('/products', [$productController, 'store']);
+
+    $router->get('/products/@id:[0-9]+', [$productController, 'show']);
+    $router->get('/products/@id:[0-9]+/edit', [$productController, 'edit']);
+
+    $router->post('/products/@id:[0-9]+/update', [$productController, 'update']);
+    $router->post('/products/@id:[0-9]+/status', [$productController, 'changeStatus']);
+    $router->post('/products/@id:[0-9]+/delete', [$productController, 'delete']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
 ]);

@@ -1,0 +1,119 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Ajouter un produit - Magazineko{% endblock %}
+
+{% block content %}
+<h1>Ajouter un produit</h1>
+
+<a href="/products">Retour aux produits</a>
+
+{% if errors is not empty %}
+    <ul style="color: red;">
+        {% for error in errors %}
+            <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+{% endif %}
+
+<form method="POST" action="/products">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div>
+        <label for="category_id">Catégorie</label>
+        <select name="category_id" id="category_id" required>
+            <option value="">Sélectionner une catégorie</option>
+
+            {% for category in categories %}
+                <option
+                    value="{{ category.id }}"
+                    {% if old.category_id|default('') == category.id %}selected{% endif %}
+                >
+                    {{ category.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div>
+        <label for="sku">Référence SKU</label>
+        <input
+            type="text"
+            id="sku"
+            name="sku"
+            value="{{ old.sku ?? '' }}"
+            required
+        >
+    </div>
+
+    <div>
+        <label for="name">Nom du produit</label>
+        <input
+            type="text"
+            id="name"
+            name="name"
+            value="{{ old.name ?? '' }}"
+            required
+        >
+    </div>
+
+    <div>
+        <label for="description">Description</label>
+        <textarea id="description" name="description">{{ old.description ?? '' }}</textarea>
+    </div>
+
+    <div>
+        <label for="purchase_price">Prix d'achat (Ar)</label>
+        <input
+            type="number"
+            id="purchase_price"
+            name="purchase_price"
+            min="0"
+            step="1"
+            value="{{ old.purchase_price ?? 0 }}"
+            required
+        >
+    </div>
+
+    <div>
+        <label for="selling_price">Prix de vente (Ar)</label>
+        <input
+            type="number"
+            id="selling_price"
+            name="selling_price"
+            min="0"
+            step="1"
+            value="{{ old.selling_price ?? 0 }}"
+            required
+        >
+    </div>
+
+    <div>
+        <label for="initial_stock">Stock initial</label>
+        <input
+            type="number"
+            id="initial_stock"
+            name="initial_stock"
+            min="0"
+            step="1"
+            value="{{ old.initial_stock ?? 0 }}"
+            required
+        >
+    </div>
+
+    <div>
+        <label for="stock_alert_threshold">Seuil d'alerte</label>
+        <input
+            type="number"
+            id="stock_alert_threshold"
+            name="stock_alert_threshold"
+            min="0"
+            step="1"
+            value="{{ old.stock_alert_threshold ?? 5 }}"
+            required
+        >
+    </div>
+
+    <button type="submit">Enregistrer le produit</button>
+</form>
+{% endblock %}

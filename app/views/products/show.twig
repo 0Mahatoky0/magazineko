@@ -1,0 +1,45 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Détails du produit - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>{{ product.name }}</h1>
+
+    <a href="/products">Retour aux produits</a>
+
+    <dl>
+        <dt>SKU</dt>
+        <dd>{{ product.sku }}</dd>
+
+        <dt>Catégorie</dt>
+        <dd>{{ product.category_name }}</dd>
+
+        <dt>Description</dt>
+        <dd>{{ product.description ?? 'Aucune description' }}</dd>
+
+        <dt>Prix d'achat</dt>
+        <dd>{{ product.purchase_price }} Ar</dd>
+
+        <dt>Prix de vente</dt>
+        <dd>{{ product.selling_price }} Ar</dd>
+
+        <dt>Stock actuel</dt>
+        <dd>{{ product.stock_quantity }}</dd>
+
+        <dt>Seuil d'alerte</dt>
+        <dd>{{ product.stock_alert_threshold }}</dd>
+
+        <dt>Statut</dt>
+        <dd>{{ product.is_active ? 'Actif' : 'Inactif' }}</dd>
+    </dl>
+
+    <a href="/products/{{ product.id }}/edit">Modifier ce produit</a>
+
+    <form method="POST" action="/products/{{ product.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">
+            {{ product.is_active ? 'Désactiver' : 'Activer' }}
+        </button>
+    </form>
+{% endblock %}
