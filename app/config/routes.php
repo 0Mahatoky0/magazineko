@@ -28,3 +28,13 @@ $router->group('', function (Router $router) use ($config) {
         });
     }
 }, [SecurityHeadersMiddleware::class]);
+
+$auth = new App\Controller\AuthController();
+
+Flight::route('GET /login', [$auth, 'login']);
+Flight::route('POST /login', [$auth, 'authenticate']);
+
+Flight::route('GET /register', [$auth, 'register']);
+Flight::route('POST /register', [$auth, 'store']);
+
+Flight::route('POST /logout', [$auth, 'logout']);

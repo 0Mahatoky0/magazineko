@@ -1,5 +1,7 @@
 <?php
 
+use flight\Session;
+
 /**
  * Application bootstrap — one robust layout only.
  *
@@ -84,4 +86,5 @@ require __DIR__ . $ds . 'services.php';
 $router = $app->router();
 require __DIR__ . $ds . 'routes.php';
 
+$app->register('session', Session::class);
 $app->start();

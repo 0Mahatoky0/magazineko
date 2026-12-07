@@ -176,17 +176,4 @@ SET total_amount = (
     updated_at = datetime('now')
 WHERE id = NEW.order_id;
 END;
-CREATE TRIGGER IF NOT EXISTS trg_order_item_after_delete
-AFTER DELETE ON order_item BEGIN
-UPDATE sales_order
-SET total_amount = (
-        SELECT COALESCE(SUM(subtotal), 0)
-        FROM order_item
-        WHERE order_id = OLD.order_id
-    ),
-    updated_at = datetime('now')
-WHERE id = OLD.order_id;
-END;
--- =========================================================
--- FIN DU SCHEMA
--- =========================================================
+|
