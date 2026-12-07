@@ -1,3 +1,4 @@
+
 <?php
 
 /**
@@ -8,33 +9,59 @@
  * @var \App\Utils\Config $config
  */
 
+use App\Controller\DashboardController;
+use App\Controller\AuthController;
 use App\Controller\HomeController;
 use App\Controller\PostController;
+use App\Middleware\AuthMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
 
 $router->group('', function (Router $router) use ($config) {
+
     $router->get('/', [HomeController::class, 'index']);
 
-    // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
     if (DatabaseFactory::isEnabled($config)) {
+
         $router->get('/posts', [PostController::class, 'index']);
-        $router->get('/posts/@id:[0-9]+', [PostController::class, 'show']);
+
+        $router->get(
+            '/posts/@id:[0-9]+',
+            [PostController::class, 'show']
+        );
 
         $router->group('/api', function (Router $router) {
+
             $router->get('/posts', [PostController::class, 'apiIndex']);
-            $router->get('/posts/@id:[0-9]+', [PostController::class, 'apiShow']);
+
+            $router->get(
+                '/posts/@id:[0-9]+',
+                [PostController::class, 'apiShow']
+            );
         });
     }
 }, [SecurityHeadersMiddleware::class]);
 
-$auth = new App\Controller\AuthController();
+$auth = new AuthController();
 
-Flight::route('GET /login', [$auth, 'login']);
-Flight::route('POST /login', [$auth, 'authenticate']);
+$router->group('', function (Router $router) use ($auth) {
 
-Flight::route('GET /register', [$auth, 'register']);
-Flight::route('POST /register', [$auth, 'store']);
+    $router->get('/login', [$auth, 'login']);
+    $router->post('/login', [$auth, 'authenticate']);
 
-Flight::route('POST /logout', [$auth, 'logout']);
+    $router->get('/register', [$auth, 'register']);
+    $router->post('/register', [$auth, 'store']);
+
+    $router->post('/logout', [$auth, 'logout']);
+}, [SecurityHeadersMiddleware::class]);
+
+$router->group('', function (Router $router) {
+    $router->get('/dashboard', [
+        DashboardController::class,
+        'index'
+    ]);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
+]);

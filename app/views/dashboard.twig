@@ -1,0 +1,27 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Dashboard - Magazineko{% endblock %}
+
+{% block content %}
+
+<h1>Dashboard</h1>
+
+<p>
+    Bienvenue,
+    <strong>{{ username }}</strong> !
+</p>
+
+<p>Tu es connecté à Magazineko.</p>
+
+<form action="/logout" method="POST">
+    <input
+        type="hidden"
+        name="csrf_token"
+        value="{{ csrf_token }}"
+    >
+
+    <button type="submit">Se déconnecter</button>
+</form>
+
+{% endblock %}
