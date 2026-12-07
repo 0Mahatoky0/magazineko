@@ -12,8 +12,8 @@
 | Membre 2 (nom, prénom) | … |
 | ETU 2 (numéro étudiant du membre 2) | … |
 | Contexte choisi (gargote, papeterie, autre) | Supermarche |
-| Nom du projet | Magazineko |
-| Adresse du dépôt Git | … |
+| Nom du projet | papeteko |
+| Adresse du dépôt Git | https://github.com/0Mahatoky0/magazineko |
 
 **Légende des statuts :** `À faire` · `En cours` · `Terminé` · `Bloqué`
 
@@ -24,9 +24,9 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Organisation du binôme | Terminé | 2026-12-07 15:00 |
-| 2 | Environnement installé | Terminé | 2026-12-07 15:10 |
-| 3 | Premier « Hello » avec Flight | Terminé | 15:20 |
-| 4 | Cahier des charges lu et note de recherche commencée | En cours | … |
+| 2 | Environnement installé | Terminé | 2026-12-07 15:30 |
+| 3 | Premier « Hello » avec Flight | Terminé | 2026-12-07 16:00 |
+| 4 | Cahier des charges lu et note de recherche commencée | En cours | 2026-12-07 16:15 |
 | 5 | Modèle de données et base SQLite | À faire | … |
 | 6 | Première entité de bout en bout (clients) | À faire | … |
 | 7 | Authentification et rôles | À faire | … |
@@ -37,10 +37,10 @@
 
 ## Étape 1 : Organisation du binôme
 
-- [ ] Contexte et nom du projet choisis
-- [ ] Dépôt Git partagé créé, les deux membres y ont accès
-- [ ] `.gitignore` en place (au minimum `vendor/`)
-- [ ] Règles de travail écrites (branches, messages de commit)
+- [x] Contexte et nom du projet choisis
+- [x] Dépôt Git partagé créé, les deux membres y ont accès
+- [x] `.gitignore` en place (au minimum `vendor/`)
+- [x] Règles de travail écrites (branches, messages de commit)
 
 **Répartition du travail pour cette étape :** …
 
@@ -50,10 +50,10 @@
 
 ## Étape 2 : Environnement
 
-- [ ] PHP installé (version : …)
-- [ ] Composer installé (version : …)
-- [ ] Extension `pdo_sqlite` présente (vérifiée avec `php -m`)
-- [ ] Environnement identique ou comparable chez les deux membres
+- [x] PHP installé (version : …)
+- [x] Composer installé (version : …)
+- [x] Extension `pdo_sqlite` présente (vérifiée avec `php -m`)
+- [x] Environnement identique ou comparable chez les deux membres
 
 **Difficultés rencontrées et solutions trouvées :** …
 
@@ -61,20 +61,20 @@
 
 ## Étape 3 : Premier « Hello » avec Flight
 
-- [ ] FlightPHP installé
-- [ ] Une première route répond dans le navigateur
-- [ ] Choix de départ : minimal / squelette (barrer la mention inutile)
-- [ ] Le rôle de chaque dossier ou fichier principal est compris
+- [x] FlightPHP installé
+- [x] Une première route répond dans le navigateur
+- [x] Choix de départ : ~~minimal~~ / squelette (barrer la mention inutile)
+- [x] Le rôle de chaque dossier ou fichier principal est compris
 
 **Explication, en 3 lignes, du chemin parcouru par une requête (navigateur, route, réponse) :**
 
-…
+Une requete arvie
 
 ---
 
 ## Étape 4 : Cahier des charges et note de recherche
 
-- [ ] Cahier des charges lu par les deux membres
+- [x] Cahier des charges lu par les deux membres
 - [ ] Rôles et droits de chaque rôle définis (tableau ci-dessous)
 - [ ] Réponses aux pistes de recherche commencées
 
@@ -82,8 +82,30 @@
 
 | Action | Visiteur | Utilisateur | Gestionnaire | Administrateur |
 |---|---|---|---|---|
-| … | … | … | … | … |
-
+| Inscription | x |  |  |  |
+| Connexion | x | x | x | x |
+| Déconnexion |  | x | x | x |
+| Mot de passe oublié (e-mail) | x | x | x | x |
+| Voir la liste des clients |  | x | x | x |
+| Voir la fiche d'un client |  | x | x | x |
+| Créer / modifier un client |  | x | x | x |
+| Supprimer un client |  |  | x | x |
+| Voir la liste / fiche des produits |  | x | x | x |
+| Créer / modifier un produit ou une catégorie |  |  | x | x |
+| Supprimer un produit ou une catégorie |  |  | x | x |
+| Voir ses propres commandes |  | x | x | x |
+| Voir toutes les commandes |  |  | x | x |
+| Créer une commande |  | x | x | x |
+| Modifier ses commandes (tant qu'elles ne sont pas validées) |  | x | x | x |
+| Modifier toutes les commandes |  |  | x | x |
+| Supprimer / annuler une commande |  |  | x | x |
+| Tableau de bord |  |  | x | x |
+| Modifier son profil et son mot de passe |  | x | x | x |
+| Gérer les comptes (créer, désactiver, réinitialiser) |  |  |  | x |
+| Attribuer / changer les rôles |  |  |  | x |
+| Consulter la corbeille et le journal des actions (niveau 3) |  |  | x | x |
+| Restaurer / purger la corbeille (niveau 3) |  |  |  | x |
+ 
 **Pistes de recherche traitées :**
 
 | Piste | Réponse en 3 à 5 lignes | Source consultée |
