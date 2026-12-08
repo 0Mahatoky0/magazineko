@@ -37,6 +37,7 @@ class CustomerViewsTest extends TestCase
             ],
             'search' => 'Ada',
             'csrf_token' => 'test-token',
+            'csp_nonce' => 'test-nonce',
         ]);
 
         $this->assertStringContainsString('name="search"', $html);
@@ -44,6 +45,36 @@ class CustomerViewsTest extends TestCase
         $this->assertStringContainsString('page=1&amp;search=Ada', $html);
         $this->assertStringContainsString('page=3&amp;search=Ada', $html);
         $this->assertStringContainsString('page 2 sur 3', $html);
+        $this->assertStringContainsString(
+            'data-confirm="Supprimer ce client ?"',
+            $html
+        );
+        $this->assertStringContainsString('<script nonce="test-nonce">', $html);
+        $this->assertStringContainsString("document.addEventListener('submit'", $html);
+    }
+
+    public function testShowViewConfirmsBeforeDeletingCustomer(): void
+    {
+        $html = $this->twig->render('customers/show.twig', [
+            'customer' => [
+                'id' => 12,
+                'customer_code' => 'CLI-00012',
+                'last_name' => 'Rabe',
+                'first_name' => 'Ada',
+                'phone' => '',
+                'email' => 'ada@example.test',
+                'address' => '',
+                'created_at' => '2026-12-08 09:00:00',
+                'updated_at' => '2026-12-08 09:00:00',
+            ],
+            'csrf_token' => 'test-token',
+        ]);
+
+        $this->assertStringContainsString('/customers/12/delete', $html);
+        $this->assertStringContainsString(
+            'data-confirm="Supprimer ce client ?"',
+            $html
+        );
     }
 
     public function testIndexShowsNoSearchResultsMessage(): void

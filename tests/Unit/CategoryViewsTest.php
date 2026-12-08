@@ -34,6 +34,10 @@ class CategoryViewsTest extends TestCase
         $this->assertStringContainsString('/categories/create', $html);
         $this->assertStringContainsString('/categories/7/edit', $html);
         $this->assertStringContainsString('/categories/7/delete', $html);
+        $this->assertStringContainsString(
+            'data-confirm="Supprimer cette catégorie ?"',
+            $html
+        );
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
     }
@@ -78,5 +82,9 @@ class CategoryViewsTest extends TestCase
         $this->assertStringContainsString('Papeterie', $html);
         $this->assertStringContainsString('/categories/7/edit', $html);
         $this->assertStringContainsString('/categories/7/delete', $html);
+        $this->assertStringContainsString(
+            'data-confirm="Supprimer cette catégorie ?"',
+            $html
+        );
     }
 }

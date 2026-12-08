@@ -63,16 +63,14 @@
                                 action="/customers/{{ customer.id }}/delete"
                                 method="POST"
                                 style="display:inline"
+                                data-confirm="Supprimer ce client ?"
                             >
                                 <input
                                     type="hidden"
                                     name="csrf_token"
                                     value="{{ csrf_token }}"
                                 >
-                                <button
-                                    type="submit"
-                                    onclick="return confirm('Supprimer ce client ?')"
-                                >
+                                <button type="submit">
                                     Supprimer
                                 </button>
                             </form>
