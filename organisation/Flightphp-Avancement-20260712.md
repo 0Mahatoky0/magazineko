@@ -75,7 +75,7 @@ Une requete arvie
 ## Étape 4 : Cahier des charges et note de recherche
 
 - [x] Cahier des charges lu par les deux membres
-- [ ] Rôles et droits de chaque rôle définis (tableau ci-dessous)
+- [x] Rôles et droits de chaque rôle définis (tableau ci-dessous)
 - [ ] Réponses aux pistes de recherche commencées
 
 **Droits par rôle :**
@@ -110,7 +110,7 @@ Une requete arvie
 
 | Piste | Réponse en 3 à 5 lignes | Source consultée |
 |---|---|---|
-| … | … | … |
+| Stocker un mot de passe en sécurité | Ne jamais stocker le mot de passe en clair.On stocke seulement une empreinte produite par un algorithme. | … |
 
 ---
 
