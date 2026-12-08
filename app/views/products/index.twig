@@ -72,7 +72,7 @@
                                 method="POST"
                                 action="/products/{{ product.id }}/delete"
                                 style="display:inline;"
-                                onsubmit="return confirm('Supprimer ce produit ?');"
+                                data-confirm="Supprimer ce produit ?"
                             >
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <button type="submit">Supprimer</button>

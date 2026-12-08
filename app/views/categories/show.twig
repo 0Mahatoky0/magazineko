@@ -14,7 +14,11 @@
     |
     <a href="/categories/{{ category.id|e('html_attr') }}/edit">Modifier</a>
 
-    <form action="/categories/{{ category.id|e('html_attr') }}/delete" method="POST">
+    <form
+        action="/categories/{{ category.id|e('html_attr') }}/delete"
+        method="POST"
+        data-confirm="Supprimer cette catégorie ?"
+    >
         <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
         <button type="submit">
             Supprimer

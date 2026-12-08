@@ -20,12 +20,13 @@
     |
     <a href="/customers/{{ customer.id }}/edit">Modifier</a>
 
-    <form action="/customers/{{ customer.id }}/delete" method="POST">
+    <form
+        action="/customers/{{ customer.id }}/delete"
+        method="POST"
+        data-confirm="Supprimer ce client ?"
+    >
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button
-            type="submit"
-            onclick="return confirm('Supprimer ce client ?')"
-        >
+        <button type="submit">
             Supprimer
         </button>
     </form>
