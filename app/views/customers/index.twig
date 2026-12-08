@@ -13,8 +13,26 @@
         <a href="/customers/create">Ajouter un client</a>
     </p>
 
+    <form action="/customers" method="GET">
+        <label for="customer-search">Rechercher un client</label>
+        <input
+            id="customer-search"
+            type="search"
+            name="search"
+            value="{{ search|e('html_attr') }}"
+        >
+        <button type="submit">Rechercher</button>
+        {% if search is not empty %}
+            <a href="/customers">Effacer</a>
+        {% endif %}
+    </form>
+
     {% if customers is empty %}
-        <p>Aucun client enregistré pour le moment.</p>
+        {% if search is not empty %}
+            <p>Aucun client ne correspond à « {{ search|e }} ».</p>
+        {% else %}
+            <p>Aucun client enregistré pour le moment.</p>
+        {% endif %}
     {% else %}
         <table border="1" cellpadding="8" cellspacing="0">
             <thead>
@@ -63,6 +81,27 @@
                 {% endfor %}
             </tbody>
         </table>
+
+        <p>
+            {{ pagination.total }} client(s) —
+            page {{ pagination.page }} sur {{ pagination.last_page }}
+        </p>
+
+        {% if pagination.last_page > 1 %}
+            <nav aria-label="Pagination des clients">
+                {% if pagination.page > 1 %}
+                    <a href="/customers?page={{ pagination.page - 1 }}&amp;search={{ search|url_encode }}">
+                        Précédent
+                    </a>
+                {% endif %}
+
+                {% if pagination.page < pagination.last_page %}
+                    <a href="/customers?page={{ pagination.page + 1 }}&amp;search={{ search|url_encode }}">
+                        Suivant
+                    </a>
+                {% endif %}
+            </nav>
+        {% endif %}
     {% endif %}
 
 {% endblock %}
