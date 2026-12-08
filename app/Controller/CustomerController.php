@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Model\Customer;
 use App\Service\CustomerService;
+use App\Service\ListService;
 use Flight;
 use InvalidArgumentException;
 use PDOException;
@@ -14,17 +15,52 @@ class CustomerController
 
     public function __construct()
     {
-        $customerModel = new Customer(Flight::db());
-        $this->customerService = new CustomerService($customerModel);
+        $db = Flight::db();
+        $customerModel = new Customer($db);
+        $listService = new ListService($db);
+        $this->customerService = new CustomerService($customerModel, $listService);
     }
 
     /**
      * Liste des clients.
      */
-    public function index()
+    public function index(): void
     {
+        $request = Flight::request();
+        $searchValue = $request->query['search'];
+        $search = is_string($searchValue) ? trim($searchValue) : '';
+
+        $requestedPage = filter_var(
+            $request->query['page'],
+            FILTER_VALIDATE_INT
+        );
+        $maxPage = intdiv(PHP_INT_MAX, 10) + 1;
+        $page = $requestedPage !== false
+            && $requestedPage > 0
+            && $requestedPage <= $maxPage
+            ? $requestedPage
+            : 1;
+        $perPage = 10;
+
+        $pagination = $this->customerService->searchCustomers(
+            $search,
+            $page,
+            $perPage
+        );
+
+        if ($page > $pagination['last_page']) {
+            $page = $pagination['last_page'];
+            $pagination = $this->customerService->searchCustomers(
+                $search,
+                $page,
+                $perPage
+            );
+        }
+
         Flight::render('customers/index.twig', [
-            'customers' => $this->customerService->getAllCustomers(),
+            'customers' => $pagination['data'],
+            'pagination' => $pagination,
+            'search' => $search,
             'csrf_token' => $this->generateCsrfToken()
         ]);
     }

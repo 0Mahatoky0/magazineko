@@ -9,10 +9,39 @@ use PDOException;
 class CustomerService
 {
     private Customer $customerModel;
+    private ListService $listService;
 
-    public function __construct(Customer $customerModel)
+    public function __construct(Customer $customerModel, ListService $listService)
     {
         $this->customerModel = $customerModel;
+        $this->listService = $listService;
+    }
+
+    /**
+     * Recherche des clients avec pagination.
+     *
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchCustomers(
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10
+    ): array {
+        return $this->listService->search(
+            'customer',
+            [
+                'customer_code',
+                'first_name',
+                'last_name',
+                'phone',
+                'email',
+                'address',
+            ],
+            $term,
+            $page,
+            $perPage,
+            'last_name'
+        );
     }
 
     /**
