@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+
+class OrderViewsTest extends TestCase
+{
+    private Environment $twig;
+
+    protected function setUp(): void
+    {
+        $viewsPath = dirname(__DIR__, 2) . '/app/views';
+        $this->twig = new Environment(new FilesystemLoader($viewsPath));
+    }
+
+    public function testCreateViewRendersOrderAndLineFieldsWithCspNonce(): void
+    {
+        $html = $this->twig->render('orders/create.twig', $this->formData());
+
+        self::assertStringContainsString('action="/orders"', $html);
+        self::assertStringContainsString('name="customer_id"', $html);
+        self::assertStringContainsString('items[__INDEX__][product_id]', $html);
+        self::assertStringContainsString('id="add-order-item"', $html);
+        self::assertStringContainsString('<script nonce="test-nonce">', $html);
+        self::assertStringContainsString("document.addEventListener('submit'", $html);
+    }
+
+    public function testEditViewRendersExistingOrderLine(): void
+    {
+        $data = $this->formData();
+        $data['order'] = array_merge($data['order'], [
+            'id' => 42,
+            'order_number' => 'CMD-000042',
+            'customer_id' => 7,
+            'items' => [[
+                'id' => 9,
+                'product_id' => 3,
+                'quantity' => 2,
+                'unit_price' => 3500,
+            ]],
+        ]);
+
+        $html = $this->twig->render('orders/edit.twig', $data);
+
+        self::assertStringContainsString('action="/orders/42/update"', $html);
+        self::assertStringContainsString('items[0][id]" value="9"', $html);
+        self::assertStringContainsString('value="3500"', $html);
+    }
+
+    public function testIndexAndShowViewsRenderOrdersAndDeleteConfirmation(): void
+    {
+        $order = [
+            'id' => 42,
+            'order_number' => 'CMD-000042',
+            'customer_code' => 'CLI-00007',
+            'customer_first_name' => 'Aina',
+            'customer_last_name' => 'Rakoto',
+            'username' => 'manager',
+            'status' => 'PENDING',
+            'payment_status' => 'UNPAID',
+            'payment_method' => null,
+            'total_amount' => 7000,
+            'created_at' => '2026-12-08 10:00:00',
+            'items' => [[
+                'product_name' => 'Stylo bleu',
+                'quantity' => 2,
+                'unit_price' => 3500,
+            ]],
+        ];
+        $html = $this->twig->render('orders/index.twig', [
+            'orders' => [$order],
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'csrf_token' => 'test-token',
+        ]);
+        $showHtml = $this->twig->render('orders/show.twig', [
+            'order' => $order,
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'payment_methods' => [],
+            'csrf_token' => 'test-token',
+        ]);
+
+        self::assertStringContainsString('CMD-000042', $html);
+        self::assertStringContainsString('/orders/42/edit', $html);
+        self::assertStringContainsString('/orders/42/delete', $html);
+        self::assertStringContainsString(
+            'data-confirm="Supprimer cette commande et ses lignes ?"',
+            $html
+        );
+        self::assertStringContainsString('Stylo bleu', $showHtml);
+        self::assertStringContainsString('7 000 Ar', $showHtml);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formData(): array
+    {
+        return [
+            'order' => [
+                'customer_id' => '',
+                'status' => 'PENDING',
+                'payment_status' => 'UNPAID',
+                'payment_method' => '',
+                'items' => [[
+                    'product_id' => '',
+                    'quantity' => 1,
+                    'unit_price' => '',
+                ]],
+            ],
+            'customers' => [[
+                'id' => 7,
+                'customer_code' => 'CLI-00007',
+                'first_name' => 'Aina',
+                'last_name' => 'Rakoto',
+            ]],
+            'products' => [[
+                'id' => 3,
+                'sku' => 'STY-001',
+                'name' => 'Stylo bleu',
+                'selling_price' => 3500,
+            ]],
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'payment_methods' => ['CASH' => 'Espèces'],
+            'csrf_token' => 'test-token',
+            'errors' => [],
+            'csp_nonce' => 'test-nonce',
+        ];
+    }
+}

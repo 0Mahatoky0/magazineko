@@ -1,0 +1,70 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Commande {{ order.order_number|e }} - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Commande {{ order.order_number|e }}</h1>
+
+    <p>
+        <strong>Client :</strong>
+        {{ order.customer_code|e }} —
+        {{ order.customer_first_name|e }} {{ order.customer_last_name|e }}
+    </p>
+    <p><strong>Créée par :</strong> {{ order.username|e }}</p>
+    <p><strong>Créée le :</strong> {{ order.created_at|e }}</p>
+    <p><strong>Statut :</strong> {{ statuses[order.status]|default(order.status)|e }}</p>
+    <p>
+        <strong>Paiement :</strong>
+        {{ payment_statuses[order.payment_status]|default(order.payment_status)|e }}
+        {% if order.payment_method %}
+            — {{ payment_methods[order.payment_method]|default(order.payment_method)|e }}
+        {% endif %}
+    </p>
+
+    <h2>Lignes de commande</h2>
+    {% if order.items is empty %}
+        <p>Cette commande ne contient aucune ligne.</p>
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Produit</th>
+                    <th>Quantité</th>
+                    <th>Prix unitaire</th>
+                    <th>Sous-total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in order.items %}
+                    <tr>
+                        <td>{{ item.product_name|e }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.unit_price|number_format(0, ',', ' ') }} Ar</td>
+                        <td>{{ (item.quantity * item.unit_price)|number_format(0, ',', ' ') }} Ar</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="3">Total</th>
+                    <th>{{ order.total_amount|number_format(0, ',', ' ') }} Ar</th>
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
+
+    <p>
+        <a href="/orders">Retour aux commandes</a>
+        |
+        <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier la commande</a>
+    </p>
+
+    <form
+        action="/orders/{{ order.id|e('html_attr') }}/delete"
+        method="POST"
+        data-confirm="Supprimer cette commande et ses lignes ?"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+        <button type="submit">Supprimer la commande</button>
+    </form>
+{% endblock %}

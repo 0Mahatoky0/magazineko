@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Model\Category;
+use App\Model\Customer;
+use App\Model\Product;
+use App\Service\CustomerService;
+use App\Service\ListService;
+use App\Service\OrderService;
+use App\Service\ProductService;
+use InvalidArgumentException;
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+class OrderServiceTest extends TestCase
+{
+    private PDO $db;
+    private OrderService $service;
+
+    protected function setUp(): void
+    {
+        $this->db = new PDO('sqlite::memory:');
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->db->exec('PRAGMA foreign_keys = ON');
+        $this->createReferenceTables();
+
+        $migration = file_get_contents(
+            dirname(__DIR__, 2) . '/migrations/20261208110000_create_sales_orders.sql'
+        );
+        self::assertNotFalse($migration);
+        $this->db->exec($migration);
+
+        $this->db->exec(
+            "INSERT INTO user (id, username) VALUES (1, 'manager');
+             INSERT INTO customer (id, customer_code, first_name, last_name)
+                VALUES (1, 'CLI-00001', 'Aina', 'Rakoto');
+             INSERT INTO category (id, name) VALUES (1, 'Papeterie');
+             INSERT INTO product (
+                id, category_id, sku, name, selling_price, stock_quantity
+             ) VALUES
+                (1, 1, 'STY-001', 'Stylo bleu', 3500, 20),
+                (2, 1, 'CAH-001', 'Cahier', 8000, 12);"
+        );
+
+        $customerService = new CustomerService(
+            new Customer($this->db),
+            new ListService($this->db)
+        );
+        $productService = new ProductService(
+            new Product($this->db),
+            new Category($this->db)
+        );
+        $this->service = new OrderService($this->db, $customerService, $productService);
+    }
+
+    public function testOrderAndItemsCanBeCreatedUpdatedAndDeletedWithoutStockChanges(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'status' => 'PENDING',
+            'payment_status' => 'UNPAID',
+            'payment_method' => '',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '2', 'unit_price' => '1'],
+                ['product_id' => '2', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        $order = $this->service->getOrderById($orderId);
+        self::assertNotNull($order);
+        self::assertSame('CMD-000001', $order['order_number']);
+        self::assertSame(15000, (int) $order['total_amount']);
+        self::assertSame(3500, (int) $order['items'][0]['unit_price']);
+        self::assertSame(1, count($this->service->getAllOrders()));
+
+        $this->service->updateOrder($orderId, [
+            'customer_id' => '1',
+            'status' => 'CONFIRMED',
+            'payment_status' => 'PAID',
+            'payment_method' => 'CASH',
+            'items' => [
+                [
+                    'id' => $order['items'][0]['id'],
+                    'product_id' => '1',
+                    'quantity' => '4',
+                ],
+                ['product_id' => '2', 'quantity' => '2'],
+            ],
+        ]);
+
+        $updated = $this->service->getOrderById($orderId);
+        self::assertNotNull($updated);
+        self::assertSame('CONFIRMED', $updated['status']);
+        self::assertSame('PAID', $updated['payment_status']);
+        self::assertSame('CASH', $updated['payment_method']);
+        self::assertSame(30000, (int) $updated['total_amount']);
+        self::assertCount(2, $updated['items']);
+
+        self::assertSame(20, $this->queryInteger(
+            'SELECT stock_quantity FROM product WHERE id = 1'
+        ));
+        self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM stock_movement'));
+
+        self::assertTrue($this->service->deleteOrder($orderId));
+        self::assertNull($this->service->getOrderById($orderId));
+        self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM order_item'));
+    }
+
+    public function testCreateRejectsOrdersWithoutLines(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->service->createOrder([
+            'customer_id' => '1',
+            'status' => 'PENDING',
+            'payment_status' => 'UNPAID',
+            'payment_method' => '',
+            'items' => [],
+        ], 1);
+    }
+
+    private function createReferenceTables(): void
+    {
+        $this->db->exec(
+            'CREATE TABLE user (id INTEGER PRIMARY KEY, username TEXT NOT NULL);
+             CREATE TABLE customer (
+                id INTEGER PRIMARY KEY,
+                customer_code TEXT NOT NULL,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL
+             );
+             CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             CREATE TABLE product (
+                id INTEGER PRIMARY KEY,
+                category_id INTEGER NOT NULL,
+                sku TEXT NOT NULL,
+                name TEXT NOT NULL,
+                selling_price INTEGER NOT NULL,
+                stock_quantity INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (category_id) REFERENCES category(id)
+             );
+             CREATE TABLE stock_movement (
+                id INTEGER PRIMARY KEY,
+                order_id INTEGER,
+                FOREIGN KEY (order_id) REFERENCES sales_order(id)
+             );'
+        );
+    }
+
+    private function queryInteger(string $sql): int
+    {
+        $statement = $this->db->query($sql);
+        if ($statement === false) {
+            self::fail('Database query failed.');
+        }
+
+        return (int) $statement->fetchColumn();
+    }
+}

@@ -1,0 +1,399 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use App\Model\Order;
+use App\Model\OrderItem;
+use App\Model\User;
+use InvalidArgumentException;
+use PDO;
+
+class OrderService
+{
+    public const STATUSES = [
+        'PENDING' => 'En attente',
+        'CONFIRMED' => 'Confirmée',
+        'COMPLETED' => 'Terminée',
+        'CANCELLED' => 'Annulée',
+    ];
+
+    public const PAYMENT_STATUSES = [
+        'UNPAID' => 'Non payée',
+        'PAID' => 'Payée',
+    ];
+
+    public const PAYMENT_METHODS = [
+        'CASH' => 'Espèces',
+        'MOBILE_MONEY' => 'Mobile money',
+        'BANK_TRANSFER' => 'Virement bancaire',
+        'BANK_CARD' => 'Carte bancaire',
+    ];
+
+    private PDO $db;
+    private Order $orderModel;
+    private OrderItem $orderItemModel;
+    private CustomerService $customerService;
+    private ProductService $productService;
+
+    public function __construct(
+        PDO $db,
+        CustomerService $customerService,
+        ProductService $productService
+    ) {
+        $this->db = $db;
+        $this->orderModel = new Order($db);
+        $this->orderItemModel = new OrderItem($db);
+        $this->customerService = $customerService;
+        $this->productService = $productService;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getAllOrders(): array
+    {
+        $orders = [];
+        foreach ($this->orderModel->findAllWithDetails() as $order) {
+            $orders[] = $order->getData();
+        }
+
+        return $orders;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getOrderById(int $id): ?array
+    {
+        if ($id <= 0) {
+            throw new InvalidArgumentException('Identifiant de commande invalide.');
+        }
+
+        $order = $this->orderModel->findWithDetails($id);
+        if (!$order) {
+            return null;
+        }
+
+        $data = $order->getData();
+        $data['items'] = [];
+        foreach ($this->orderItemModel->findForOrder($id) as $item) {
+            $data['items'][] = $item->getData();
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function createOrder(array $data, int $userId): int
+    {
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Utilisateur invalide.');
+        }
+
+        $user = new User($this->db);
+        $user->find($userId);
+        if (!$user->isHydrated()) {
+            throw new InvalidArgumentException('Utilisateur introuvable.');
+        }
+
+        $header = $this->validateHeader($data);
+        $items = $this->normalizeItems($data['items'] ?? null, []);
+        $total = $this->calculateTotal($items);
+
+        $this->orderModel->reset();
+
+        return (int) $this->orderModel->transaction(function () use (
+            $header,
+            $items,
+            $total,
+            $userId
+        ): int {
+            $this->orderModel->copyFrom([
+                'order_number' => 'TEMP-' . bin2hex(random_bytes(8)),
+                'customer_id' => $header['customer_id'],
+                'user_id' => $userId,
+                'status' => $header['status'],
+                'payment_status' => $header['payment_status'],
+                'payment_method' => $header['payment_method'],
+                'total_amount' => $total,
+            ])->insert();
+
+            $orderId = (int) $this->orderModel->id;
+            $this->orderModel->updateAttribute(
+                'order_number',
+                sprintf('CMD-%06d', $orderId)
+            );
+            $this->insertItems($orderId, $items);
+
+            return $orderId;
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function updateOrder(int $id, array $data): bool
+    {
+        if ($id <= 0) {
+            throw new InvalidArgumentException('Identifiant de commande invalide.');
+        }
+
+        $order = $this->orderModel->findWithDetails($id);
+        if (!$order) {
+            throw new InvalidArgumentException('Commande introuvable.');
+        }
+
+        $existingItems = $this->orderItemModel->findForOrder($id);
+        $header = $this->validateHeader($data);
+        $items = $this->normalizeItems($data['items'] ?? null, $existingItems);
+        $total = $this->calculateTotal($items);
+
+        return (bool) $order->transaction(function () use (
+            $order,
+            $id,
+            $header,
+            $items,
+            $total
+        ): bool {
+            $order->copyFrom([
+                'customer_id' => $header['customer_id'],
+                'status' => $header['status'],
+                'payment_status' => $header['payment_status'],
+                'payment_method' => $header['payment_method'],
+                'total_amount' => $total,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ])->update();
+
+            $this->replaceItems($id, $items);
+
+            return true;
+        });
+    }
+
+    public function deleteOrder(int $id): bool
+    {
+        if ($id <= 0) {
+            throw new InvalidArgumentException('Identifiant de commande invalide.');
+        }
+
+        $order = new Order($this->db);
+        $order->find($id);
+        if (!$order->isHydrated()) {
+            throw new InvalidArgumentException('Commande introuvable.');
+        }
+
+        return $order->delete();
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array{customer_id: int, status: string, payment_status: string, payment_method: string|null}
+     */
+    private function validateHeader(array $data): array
+    {
+        $customerId = $this->positiveInteger(
+            $data['customer_id'] ?? null,
+            'Sélectionne un client valide.'
+        );
+
+        if (!$this->customerService->getCustomerById($customerId)) {
+            throw new InvalidArgumentException('Le client sélectionné est introuvable.');
+        }
+
+        $status = $data['status'] ?? '';
+        if (!is_string($status) || !array_key_exists($status, self::STATUSES)) {
+            throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+        }
+
+        $paymentStatus = $data['payment_status'] ?? '';
+        if (
+            !is_string($paymentStatus)
+            || !array_key_exists($paymentStatus, self::PAYMENT_STATUSES)
+        ) {
+            throw new InvalidArgumentException('Sélectionne un statut de paiement valide.');
+        }
+
+        $paymentMethod = $data['payment_method'] ?? '';
+        if (!is_string($paymentMethod)) {
+            throw new InvalidArgumentException('Sélectionne un mode de paiement valide.');
+        }
+
+        if ($paymentStatus === 'PAID') {
+            if (!array_key_exists($paymentMethod, self::PAYMENT_METHODS)) {
+                throw new InvalidArgumentException(
+                    'Un mode de paiement est obligatoire pour une commande payée.'
+                );
+            }
+        } else {
+            $paymentMethod = '';
+        }
+
+        return [
+            'customer_id' => $customerId,
+            'status' => $status,
+            'payment_status' => $paymentStatus,
+            'payment_method' => $paymentMethod !== '' ? $paymentMethod : null,
+        ];
+    }
+
+    /**
+     * @param mixed $submittedItems
+     * @param array<int, OrderItem> $existingItems
+     * @return array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}>
+     */
+    private function normalizeItems($submittedItems, array $existingItems): array
+    {
+        if (!is_array($submittedItems)) {
+            throw new InvalidArgumentException('Ajoute au moins une ligne de commande.');
+        }
+
+        /** @var array<int, array<string, mixed>> $existingById */
+        $existingById = [];
+        foreach ($existingItems as $existingItem) {
+            $existingById[(int) $existingItem->id] = $existingItem->getData();
+        }
+
+        $normalized = [];
+        $usedItemIds = [];
+        $usedProductIds = [];
+
+        foreach ($submittedItems as $line) {
+            if (!is_array($line)) {
+                throw new InvalidArgumentException('Une ligne de commande est invalide.');
+            }
+
+            $productValue = $line['product_id'] ?? '';
+            $itemIdValue = $line['id'] ?? '';
+
+            if ($productValue === '' && $itemIdValue === '') {
+                continue;
+            }
+
+            $productId = $this->positiveInteger(
+                $productValue,
+                'Sélectionne un produit valide pour chaque ligne.'
+            );
+            $quantity = $this->positiveInteger(
+                $line['quantity'] ?? null,
+                'La quantité doit être un entier supérieur à zéro.'
+            );
+
+            $existing = null;
+            if ($itemIdValue !== '') {
+                $itemId = $this->positiveInteger(
+                    $itemIdValue,
+                    'Une ligne de commande est invalide.'
+                );
+                if (!isset($existingById[$itemId]) || isset($usedItemIds[$itemId])) {
+                    throw new InvalidArgumentException('Une ligne ne correspond pas à cette commande.');
+                }
+
+                $usedItemIds[$itemId] = true;
+                $existing = $existingById[$itemId];
+            }
+
+            if (isset($usedProductIds[$productId])) {
+                throw new InvalidArgumentException(
+                    'Un même produit ne peut apparaître qu’une fois dans une commande.'
+                );
+            }
+            $usedProductIds[$productId] = true;
+
+            $product = $this->productService->getProductById($productId);
+            if (!$product) {
+                throw new InvalidArgumentException('Un produit sélectionné est introuvable.');
+            }
+
+            $sameProduct = $existing !== null
+                && (int) $existing['product_id'] === $productId;
+            $unitPrice = $sameProduct
+                ? (int) $existing['unit_price']
+                : (int) $product['selling_price'];
+            $productName = $sameProduct
+                ? (string) $existing['product_name']
+                : (string) $product['name'];
+
+            if ($unitPrice > intdiv(PHP_INT_MAX, $quantity)) {
+                throw new InvalidArgumentException('Le montant de cette ligne est trop élevé.');
+            }
+
+            $normalized[] = [
+                'product_id' => $productId,
+                'product_name' => $productName,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+            ];
+        }
+
+        if ($normalized === []) {
+            throw new InvalidArgumentException('Ajoute au moins une ligne de commande.');
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}> $items
+     */
+    private function calculateTotal(array $items): int
+    {
+        $total = 0;
+        foreach ($items as $item) {
+            $subtotal = $item['quantity'] * $item['unit_price'];
+            if ($total > PHP_INT_MAX - $subtotal) {
+                throw new InvalidArgumentException('Le montant total de la commande est trop élevé.');
+            }
+            $total += $subtotal;
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}> $items
+     */
+    private function insertItems(int $orderId, array $items): void
+    {
+        foreach ($items as $item) {
+            $this->orderItemModel->reset();
+            $this->orderItemModel->copyFrom([
+                'order_id' => $orderId,
+                'product_id' => $item['product_id'],
+                'product_name' => $item['product_name'],
+                'quantity' => $item['quantity'],
+                'unit_price' => $item['unit_price'],
+            ])->insert();
+        }
+    }
+
+    /**
+     * @param array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}> $items
+     */
+    private function replaceItems(int $orderId, array $items): void
+    {
+        $this->orderItemModel->reset();
+        $this->orderItemModel->eq('order_id', $orderId)->deleteAll();
+        $this->insertItems($orderId, $items);
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function positiveInteger($value, string $message): int
+    {
+        if (!is_scalar($value) || $value === '') {
+            throw new InvalidArgumentException($message);
+        }
+
+        $integer = filter_var($value, FILTER_VALIDATE_INT);
+        if ($integer === false || $integer <= 0) {
+            throw new InvalidArgumentException($message);
+        }
+
+        return $integer;
+    }
+}

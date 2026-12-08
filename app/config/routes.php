@@ -13,6 +13,7 @@ use App\Controller\DashboardController;
 use App\Controller\CategoryController;
 use App\Controller\ProductController;
 use App\Controller\CustomerController;
+use App\Controller\OrderController;
 use App\Middleware\RoleMiddleware;
 use App\Controller\AuthController;
 use App\Controller\HomeController;
@@ -65,6 +66,20 @@ $router->group('', function (Router $router) {
         DashboardController::class,
         'index'
     ]);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
+]);
+
+$router->group('', function (Router $router) {
+    $router->get('/orders', [OrderController::class, 'index']);
+    $router->get('/orders/create', [OrderController::class, 'create']);
+    $router->post('/orders', [OrderController::class, 'store']);
+
+    $router->get('/orders/@id:[0-9]+', [OrderController::class, 'show']);
+    $router->get('/orders/@id:[0-9]+/edit', [OrderController::class, 'edit']);
+    $router->post('/orders/@id:[0-9]+/update', [OrderController::class, 'update']);
+    $router->post('/orders/@id:[0-9]+/delete', [OrderController::class, 'delete']);
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class

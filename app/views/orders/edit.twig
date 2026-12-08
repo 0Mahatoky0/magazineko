@@ -1,0 +1,13 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Modifier {{ order.order_number|e }} - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Modifier la commande {{ order.order_number|e }}</h1>
+    <p><a href="/orders/{{ order.id|e('html_attr') }}">Retour aux détails</a></p>
+
+    {% include "orders/_form.twig" with {
+        form_action: "/orders/" ~ order.id ~ "/update",
+        submit_label: "Enregistrer les modifications"
+    } %}
+{% endblock %}

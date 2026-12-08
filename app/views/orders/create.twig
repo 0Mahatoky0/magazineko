@@ -1,0 +1,13 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Créer une commande - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Créer une commande</h1>
+    <p><a href="/orders">Retour aux commandes</a></p>
+
+    {% include "orders/_form.twig" with {
+        form_action: "/orders",
+        submit_label: "Enregistrer la commande"
+    } %}
+{% endblock %}
