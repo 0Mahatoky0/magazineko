@@ -131,6 +131,7 @@ $router->group('', function (Router $router) use ($categoryController) {
     $router->get('/categories/create', [$categoryController, 'create']);
     $router->post('/categories', [$categoryController, 'store']);
 
+    $router->get('/categories/@id:[0-9]+', [$categoryController, 'show']);
     $router->get('/categories/@id:[0-9]+/edit', [$categoryController, 'edit']);
     $router->post('/categories/@id:[0-9]+/update', [$categoryController, 'update']);
     $router->post('/categories/@id:[0-9]+/delete', [$categoryController, 'delete']);

@@ -44,6 +44,24 @@ class CategoryController
     }
 
     /**
+     * Affiche les détails d'une catégorie.
+     */
+    public function show(string $id): void
+    {
+        $category = $this->categoryService->getCategoryById((int) $id);
+
+        if (!$category) {
+            Flight::halt(404, 'Catégorie introuvable.');
+            return;
+        }
+
+        Flight::render('categories/show.twig', [
+            'category' => $category,
+            'csrf_token' => $this->generateCsrfToken()
+        ]);
+    }
+
+    /**
      * Enregistre une catégorie.
      */
     public function store()

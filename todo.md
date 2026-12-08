@@ -1,6 +1,8 @@
 # test
-- [] login
-- [] register
-- [] crud client
-- [] crud produit
-- [] crud catgegorie
+- [x] login
+- [x] register
+- [x] crud client
+- [x] crud produit
+  - pas de list
+  - pas 
+- [x] crud catgegorie

@@ -1,0 +1,24 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Détails de la catégorie - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Détails de la catégorie</h1>
+
+    <p><strong>Nom :</strong> {{ category.name|e }}</p>
+    <p><strong>Description :</strong> {{ category.description|default('-')|e }}</p>
+    <p><strong>Créée le :</strong> {{ category.created_at|default('-')|e }}</p>
+
+    <a href="/categories">Retour à la liste</a>
+    |
+    <a href="/categories/{{ category.id|e('html_attr') }}/edit">Modifier</a>
+
+    <form action="/categories/{{ category.id|e('html_attr') }}/delete" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+        <button type="submit">
+            Supprimer
+        </button>
+    </form>
+
+{% endblock %}
