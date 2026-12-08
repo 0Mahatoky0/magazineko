@@ -1,0 +1,37 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Ajouter une catégorie - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Ajouter une catégorie</h1>
+
+    <a href="/categories">Retour à la liste</a>
+
+    {% for error in errors %}
+        <p role="alert">{{ error|e }}</p>
+    {% endfor %}
+
+    <form action="/categories" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+
+        <div>
+            <label for="name">Nom *</label>
+            <input
+                type="text"
+                id="name"
+                name="name"
+                value="{{ old.name|default('')|e('html_attr') }}"
+                required
+            >
+        </div>
+
+        <div>
+            <label for="description">Description</label>
+            <textarea id="description" name="description">{{ old.description|default('')|e }}</textarea>
+        </div>
+
+        <button type="submit">Enregistrer la catégorie</button>
+    </form>
+
+{% endblock %}

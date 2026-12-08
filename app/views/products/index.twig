@@ -1,0 +1,86 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Produits - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Gestion des produits</h1>
+
+    <a href="/products/create">Ajouter un produit</a>
+
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    {% if products is empty %}
+        <p>Aucun produit enregistré.</p>
+    {% else %}
+        <table border="1" cellpadding="10" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Produit</th>
+                    <th>Catégorie</th>
+                    <th>Prix d'achat</th>
+                    <th>Prix de vente</th>
+                    <th>Stock</th>
+                    <th>État du stock</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for product in products %}
+                    <tr>
+                        <td>{{ product.sku }}</td>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.category_name }}</td>
+                        <td>{{ product.purchase_price }} Ar</td>
+                        <td>{{ product.selling_price }} Ar</td>
+                        <td>{{ product.stock_quantity }}</td>
+
+                        <td>
+                            {% if product.stock_quantity <= product.stock_alert_threshold %}
+                                <span style="color: red;">Stock faible</span>
+                            {% else %}
+                                <span style="color: green;">Disponible</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ product.is_active ? 'Actif' : 'Inactif' }}
+                        </td>
+
+                        <td>
+                            <a href="/products/{{ product.id }}">Détails</a>
+                            |
+                            <a href="/products/{{ product.id }}/edit">Modifier</a>
+
+                            <form
+                                method="POST"
+                                action="/products/{{ product.id }}/status"
+                                style="display:inline;"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit">
+                                    {{ product.is_active ? 'Désactiver' : 'Activer' }}
+                                </button>
+                            </form>
+
+                            <form
+                                method="POST"
+                                action="/products/{{ product.id }}/delete"
+                                style="display:inline;"
+                                onsubmit="return confirm('Supprimer ce produit ?');"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

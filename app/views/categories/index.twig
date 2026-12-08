@@ -1,0 +1,62 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Catégories - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Gestion des catégories</h1>
+
+    <p>
+        <a href="/dashboard">Dashboard</a>
+        |
+        <a href="/categories/create">Ajouter une catégorie</a>
+    </p>
+
+    {% if error %}
+        <p role="alert">{{ error|e }}</p>
+    {% endif %}
+
+    {% if categories is empty %}
+        <p>Aucune catégorie enregistrée pour le moment.</p>
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Description</th>
+                    <th>Créée le</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for category in categories %}
+                    <tr>
+                        <td>{{ category.name|e }}</td>
+                        <td>{{ category.description|default('-')|e }}</td>
+                        <td>{{ category.created_at|default('-')|e }}</td>
+                        <td>
+                            <a href="/categories/{{ category.id|e('html_attr') }}">Voir</a>
+                            |
+                            <a href="/categories/{{ category.id|e('html_attr') }}/edit">Modifier</a>
+                            <form
+                                action="/categories/{{ category.id|e('html_attr') }}/delete"
+                                method="POST"
+                                style="display:inline"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token|e('html_attr') }}"
+                                >
+                                <button type="submit">
+                                    Supprimer
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+{% endblock %}

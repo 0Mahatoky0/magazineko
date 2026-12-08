@@ -1,0 +1,68 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Clients - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Gestion des clients</h1>
+
+    <p>
+        <a href="/dashboard">Dashboard</a>
+        |
+        <a href="/customers/create">Ajouter un client</a>
+    </p>
+
+    {% if customers is empty %}
+        <p>Aucun client enregistré pour le moment.</p>
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Nom</th>
+                    <th>Prénom</th>
+                    <th>Téléphone</th>
+                    <th>Email</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for customer in customers %}
+                    <tr>
+                        <td>{{ customer.customer_code }}</td>
+                        <td>{{ customer.last_name }}</td>
+                        <td>{{ customer.first_name }}</td>
+                        <td>{{ customer.phone ?: '-' }}</td>
+                        <td>{{ customer.email ?: '-' }}</td>
+                        <td>
+                            <a href="/customers/{{ customer.id }}">Voir</a>
+                            |
+                            <a href="/customers/{{ customer.id }}/edit">Modifier</a>
+
+                            <form
+                                action="/customers/{{ customer.id }}/delete"
+                                method="POST"
+                                style="display:inline"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token }}"
+                                >
+                                <button
+                                    type="submit"
+                                    onclick="return confirm('Supprimer ce client ?')"
+                                >
+                                    Supprimer
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+{% endblock %}

@@ -1,0 +1,33 @@
+
+{% extends "layouts/base.twig" %}
+
+{% block title %}Détails du client - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Détails du client</h1>
+
+    <p><strong>Code :</strong> {{ customer.customer_code }}</p>
+    <p><strong>Nom :</strong> {{ customer.last_name }}</p>
+    <p><strong>Prénom :</strong> {{ customer.first_name }}</p>
+    <p><strong>Téléphone :</strong> {{ customer.phone|default('-') }}</p>
+    <p><strong>Email :</strong> {{ customer.email|default('-') }}</p>
+    <p><strong>Adresse :</strong> {{ customer.address|default('-') }}</p>
+    <p><strong>Créé le :</strong> {{ customer.created_at }}</p>
+    <p><strong>Modifié le :</strong> {{ customer.updated_at }}</p>
+
+    <a href="/customers">Retour à la liste</a>
+    |
+    <a href="/customers/{{ customer.id }}/edit">Modifier</a>
+
+    <form action="/customers/{{ customer.id }}/delete" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button
+            type="submit"
+            onclick="return confirm('Supprimer ce client ?')"
+        >
+            Supprimer
+        </button>
+    </form>
+
+{% endblock %}
