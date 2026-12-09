@@ -21,6 +21,26 @@
         {% endif %}
     </p>
 
+    <h2>Historique du statut</h2>
+    {% if order.status_history is empty %}
+        <p>Aucun historique de statut disponible.</p>
+    {% else %}
+        <ul>
+            {% for entry in order.status_history %}
+                <li>
+                    {% if entry.old_status %}
+                        {{ statuses[entry.old_status]|default(entry.old_status)|e }} →
+                    {% else %}
+                        Création :
+                    {% endif %}
+                    {{ statuses[entry.new_status]|default(entry.new_status)|e }}
+                    — {{ entry.changed_by_username|e }}
+                    — {{ entry.changed_at|e }}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
     <h2>Lignes de commande</h2>
     {% if order.items is empty %}
         <p>Cette commande ne contient aucune ligne.</p>
@@ -62,6 +82,22 @@
     </p>
 
     {% if order.user_id == current_user_id %}
+        <form action="/orders/{{ order.id|e('html_attr') }}/status" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <label for="status">Modifier le statut</label>
+            <select id="status" name="status" required>
+                {% for code, label in statuses %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if order.status == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+            <button type="submit">Enregistrer le statut</button>
+        </form>
+
         <form
             action="/orders/{{ order.id|e('html_attr') }}/delete"
             method="POST"

@@ -73,6 +73,12 @@ class OrderViewsTest extends TestCase
             'payment_method' => null,
             'total_amount' => 7000,
             'created_at' => '2026-12-08 10:00:00',
+            'status_history' => [[
+                'old_status' => null,
+                'new_status' => 'PENDING',
+                'changed_by_username' => 'manager',
+                'changed_at' => '2026-12-08 10:00:00',
+            ]],
             'items' => [[
                 'product_name' => 'Stylo bleu',
                 'quantity' => 2,
@@ -119,10 +125,15 @@ class OrderViewsTest extends TestCase
         );
         self::assertStringContainsString('Stylo bleu', $showHtml);
         self::assertStringContainsString('7 000 Ar', $showHtml);
+        self::assertStringContainsString('Création :', $showHtml);
+        self::assertStringContainsString('manager', $showHtml);
+        self::assertStringContainsString('action="/orders/42/status"', $showHtml);
+        self::assertStringContainsString('name="status"', $showHtml);
         self::assertStringNotContainsString('/orders/42/edit', $nonOwnerIndex);
         self::assertStringNotContainsString('/orders/42/delete', $nonOwnerIndex);
         self::assertStringNotContainsString('/orders/42/edit', $nonOwnerShow);
         self::assertStringNotContainsString('/orders/42/delete', $nonOwnerShow);
+        self::assertStringNotContainsString('/orders/42/status', $nonOwnerShow);
     }
 
     /**

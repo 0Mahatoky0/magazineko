@@ -133,6 +133,39 @@ class OrderController
     /**
      * @param string|int $id
      */
+    public function changeStatus($id): void
+    {
+        $data = $this->requestData();
+        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
+            $this->app->halt(403, 'Jeton CSRF invalide.');
+            return;
+        }
+
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $status = $data['status'] ?? null;
+        if (!is_string($status) || !array_key_exists($status, OrderService::STATUSES)) {
+            $this->app->halt(400, 'Sélectionne un statut de commande valide.');
+            return;
+        }
+
+        $orderId = (int) $id;
+        try {
+            $this->orderService->changeStatus($orderId, $userId, $status);
+            $this->app->redirect('/orders/' . $orderId);
+        } catch (InvalidArgumentException $e) {
+            $this->app->halt(404, $e->getMessage());
+        } catch (PDOException $e) {
+            $this->app->halt(500, 'Erreur lors de la modification du statut de la commande.');
+        }
+    }
+
+    /**
+     * @param string|int $id
+     */
     public function edit($id): void
     {
         $userId = $this->currentUserId();

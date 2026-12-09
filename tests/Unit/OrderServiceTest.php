@@ -32,6 +32,11 @@ class OrderServiceTest extends TestCase
         );
         self::assertNotFalse($migration);
         $this->db->exec($migration);
+        $historyMigration = file_get_contents(
+            dirname(__DIR__, 2) . '/migrations/20261209180600_create_order_status_history.sql'
+        );
+        self::assertNotFalse($historyMigration);
+        $this->db->exec($historyMigration);
 
         $this->db->exec(
             "INSERT INTO user (id, username) VALUES
@@ -74,6 +79,9 @@ class OrderServiceTest extends TestCase
         self::assertSame('PENDING', $order['status']);
         self::assertSame('UNPAID', $order['payment_status']);
         self::assertNull($order['payment_method']);
+        self::assertCount(1, $order['status_history']);
+        self::assertNull($order['status_history'][0]['old_status']);
+        self::assertSame('PENDING', $order['status_history'][0]['new_status']);
         self::assertSame(15000, (int) $order['total_amount']);
         self::assertSame(3500, (int) $order['items'][0]['unit_price']);
         self::assertSame(1, count($this->service->getAllOrders(1)));
@@ -100,6 +108,9 @@ class OrderServiceTest extends TestCase
         self::assertSame('CASH', $updated['payment_method']);
         self::assertSame(30000, (int) $updated['total_amount']);
         self::assertCount(2, $updated['items']);
+        self::assertCount(2, $updated['status_history']);
+        self::assertSame('PENDING', $updated['status_history'][1]['old_status']);
+        self::assertSame('CONFIRMED', $updated['status_history'][1]['new_status']);
 
         self::assertSame(20, $this->queryInteger(
             'SELECT stock_quantity FROM product WHERE id = 1'
@@ -109,6 +120,7 @@ class OrderServiceTest extends TestCase
         self::assertTrue($this->service->deleteOrder($orderId, 1));
         self::assertNull($this->service->getOrderById($orderId, 1));
         self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM order_item'));
+        self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM order_status_history'));
     }
 
     public function testCreateRejectsOrdersWithoutLines(): void
@@ -138,6 +150,7 @@ class OrderServiceTest extends TestCase
         self::assertSame('PENDING', $order['status']);
         self::assertSame('UNPAID', $order['payment_status']);
         self::assertNull($order['payment_method']);
+        self::assertCount(1, $order['status_history']);
     }
 
     public function testUserCannotReadAnotherUsersOrderThroughOwnerScopedLookup(): void
@@ -174,6 +187,66 @@ class OrderServiceTest extends TestCase
         self::assertSame($firstOrderId, (int) $firstUserOrders[0]['id']);
         self::assertCount(1, $secondUserOrders);
         self::assertSame($secondOrderId, (int) $secondUserOrders[0]['id']);
+    }
+
+    public function testUserCanChangeTheirOwnOrderStatus(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        self::assertTrue($this->service->changeStatus($orderId, 1, 'CONFIRMED'));
+
+        $order = $this->service->getOrderById($orderId, 1);
+        self::assertNotNull($order);
+        self::assertSame('CONFIRMED', $order['status']);
+        self::assertCount(2, $order['status_history']);
+        self::assertSame('PENDING', $order['status_history'][1]['old_status']);
+        self::assertSame('CONFIRMED', $order['status_history'][1]['new_status']);
+        self::assertSame('manager', $order['status_history'][1]['changed_by_username']);
+
+        self::assertTrue($this->service->changeStatus($orderId, 1, 'CONFIRMED'));
+        $unchanged = $this->service->getOrderById($orderId, 1);
+        self::assertNotNull($unchanged);
+        self::assertCount(2, $unchanged['status_history']);
+    }
+
+    public function testUserCannotChangeAnotherUsersOrderStatus(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        try {
+            $this->service->changeStatus($orderId, 2, 'CANCELLED');
+            self::fail('Changing another user’s order status should be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Commande introuvable.', $exception->getMessage());
+        }
+
+        $order = $this->service->getOrderById($orderId, 1);
+        self::assertNotNull($order);
+        self::assertSame('PENDING', $order['status']);
+        self::assertCount(1, $order['status_history']);
+    }
+
+    public function testChangeStatusRejectsUnknownStatuses(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->changeStatus($orderId, 1, 'UNKNOWN');
     }
 
     public function testUserCannotUpdateAnotherUsersOrder(): void

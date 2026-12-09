@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Model\Order;
 use App\Model\OrderItem;
+use App\Model\OrderStatusHistory;
 use App\Model\User;
 use InvalidArgumentException;
 use PDO;
@@ -34,6 +35,7 @@ class OrderService
     private PDO $db;
     private Order $orderModel;
     private OrderItem $orderItemModel;
+    private OrderStatusHistory $orderStatusHistoryModel;
     private CustomerService $customerService;
     private ProductService $productService;
 
@@ -45,6 +47,7 @@ class OrderService
         $this->db = $db;
         $this->orderModel = new Order($db);
         $this->orderItemModel = new OrderItem($db);
+        $this->orderStatusHistoryModel = new OrderStatusHistory($db);
         $this->customerService = $customerService;
         $this->productService = $productService;
     }
@@ -84,6 +87,10 @@ class OrderService
         $data['items'] = [];
         foreach ($this->orderItemModel->findForOrder($id) as $item) {
             $data['items'][] = $item->getData();
+        }
+        $data['status_history'] = [];
+        foreach ($this->orderStatusHistoryModel->findForOrder($id) as $history) {
+            $data['status_history'][] = $history->getData();
         }
 
         return $data;
@@ -131,6 +138,7 @@ class OrderService
                 'order_number',
                 sprintf('CMD-%06d', $orderId)
             );
+            $this->recordStatusHistory($orderId, null, $header['status'], $userId);
             $this->insertItems($orderId, $items);
 
             return $orderId;
@@ -151,13 +159,16 @@ class OrderService
         $header = $this->validateHeader($data);
         $items = $this->normalizeItems($data['items'] ?? null, $existingItems);
         $total = $this->calculateTotal($items);
+        $previousStatus = (string) $order->status;
 
         return (bool) $order->transaction(function () use (
             $order,
             $id,
+            $userId,
             $header,
             $items,
-            $total
+            $total,
+            $previousStatus
         ): bool {
             $order->copyFrom([
                 'customer_id' => $header['customer_id'],
@@ -167,6 +178,15 @@ class OrderService
                 'total_amount' => $total,
                 'updated_at' => date('Y-m-d H:i:s'),
             ])->update();
+
+            if ($previousStatus !== $header['status']) {
+                $this->recordStatusHistory(
+                    $id,
+                    $previousStatus,
+                    $header['status'],
+                    $userId
+                );
+            }
 
             $this->replaceItems($id, $items);
 
@@ -182,6 +202,55 @@ class OrderService
         }
 
         return $order->delete();
+    }
+
+    public function changeStatus(int $id, int $userId, string $status): bool
+    {
+        if (!array_key_exists($status, self::STATUSES)) {
+            throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+        }
+
+        $order = $this->findOrderForUser($id, $userId);
+        if (!$order) {
+            throw new InvalidArgumentException('Commande introuvable.');
+        }
+
+        $previousStatus = (string) $order->status;
+        if ($previousStatus === $status) {
+            return true;
+        }
+
+        return (bool) $order->transaction(function () use (
+            $order,
+            $id,
+            $userId,
+            $previousStatus,
+            $status
+        ): bool {
+            $order->copyFrom([
+                'status' => $status,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ])->update();
+
+            $this->recordStatusHistory($id, $previousStatus, $status, $userId);
+
+            return true;
+        });
+    }
+
+    private function recordStatusHistory(
+        int $orderId,
+        ?string $oldStatus,
+        string $newStatus,
+        int $userId
+    ): void {
+        $this->orderStatusHistoryModel->reset();
+        $this->orderStatusHistoryModel->copyFrom([
+            'order_id' => $orderId,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'user_id' => $userId,
+        ])->insert();
     }
 
     private function findOrderForUser(int $id, int $userId): ?Order

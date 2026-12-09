@@ -77,6 +77,7 @@ $router->group('', function (Router $router) {
     $router->post('/orders', [OrderController::class, 'store']);
 
     $router->get('/orders/@id:[0-9]+', [OrderController::class, 'show']);
+    $router->post('/orders/@id:[0-9]+/status', [OrderController::class, 'changeStatus']);
     $router->get('/orders/@id:[0-9]+/edit', [OrderController::class, 'edit']);
     $router->post('/orders/@id:[0-9]+/update', [OrderController::class, 'update']);
     $router->post('/orders/@id:[0-9]+/delete', [OrderController::class, 'delete']);
