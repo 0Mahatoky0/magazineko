@@ -69,14 +69,14 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Tables `Order` et `OrderLine` ajoutées au schéma | [x] | 2026-12-08 | … |
-| Création d'une commande avec plusieurs lignes | [x] | 2026-12-08 | … |
-| Prix unitaire copié dans la ligne (`unit_price`) | [x] | 2026-12-08 | … |
-| Total de la commande recalculé à chaque modification des lignes | [x] | 2026-12-08 | … |
-| Statuts (en attente, confirmée, terminée, annulée) modifiables depuis la fiche | [x] | 2026-12-09 | … |
-| Liste et détail d'une commande avec le client et les lignes | [x] | … | … |
-| Un utilisateur ne modifie que ses propres commandes | [x] | 2026-12-09 | … |
-| Annulation d'une commande par le gestionnaire | [x] | 2026-12-09 | … |
+| Tables `Order` et `OrderLine` ajoutées au schéma | [x] | 2026-12-08 | ETU004241 |
+| Création d'une commande avec plusieurs lignes | [x] | 2026-12-08 | ETU004241 |
+| Prix unitaire copié dans la ligne (`unit_price`) | [x] | 2026-12-08 | ETU004241 |
+| Total de la commande recalculé à chaque modification des lignes | [x] | 2026-12-08 | ETU004241 |
+| Statuts (en attente, confirmée, terminée, annulée) modifiables depuis la fiche | [x] | 2026-12-09 | ETU004241 |
+| Liste et détail d'une commande avec le client et les lignes | [x] | 2026-12-09 | ETU004241 |
+| Un utilisateur ne modifie que ses propres commandes | [x] | 2026-12-09 | ETU004241 |
+| Annulation d'une commande par le gestionnaire | [x] | 2026-12-09 | ETU004241 |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 
