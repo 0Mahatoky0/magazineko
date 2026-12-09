@@ -60,9 +60,6 @@ class OrderServiceTest extends TestCase
     {
         $orderId = $this->service->createOrder([
             'customer_id' => '1',
-            'status' => 'PENDING',
-            'payment_status' => 'UNPAID',
-            'payment_method' => '',
             'items' => [
                 ['product_id' => '1', 'quantity' => '2', 'unit_price' => '1'],
                 ['product_id' => '2', 'quantity' => '1'],
@@ -72,6 +69,9 @@ class OrderServiceTest extends TestCase
         $order = $this->service->getOrderById($orderId);
         self::assertNotNull($order);
         self::assertSame('CMD-000001', $order['order_number']);
+        self::assertSame('PENDING', $order['status']);
+        self::assertSame('UNPAID', $order['payment_status']);
+        self::assertNull($order['payment_method']);
         self::assertSame(15000, (int) $order['total_amount']);
         self::assertSame(3500, (int) $order['items'][0]['unit_price']);
         self::assertSame(1, count($this->service->getAllOrders()));
@@ -115,11 +115,27 @@ class OrderServiceTest extends TestCase
 
         $this->service->createOrder([
             'customer_id' => '1',
-            'status' => 'PENDING',
-            'payment_status' => 'UNPAID',
-            'payment_method' => '',
             'items' => [],
         ], 1);
+    }
+
+    public function testCreationIgnoresSubmittedStatusesAndPaymentMethod(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'status' => 'CONFIRMED',
+            'payment_status' => 'PAID',
+            'payment_method' => 'CASH',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        $order = $this->service->getOrderById($orderId);
+        self::assertNotNull($order);
+        self::assertSame('PENDING', $order['status']);
+        self::assertSame('UNPAID', $order['payment_status']);
+        self::assertNull($order['payment_method']);
     }
 
     private function createReferenceTables(): void

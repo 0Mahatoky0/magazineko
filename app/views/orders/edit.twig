@@ -8,6 +8,7 @@
 
     {% include "orders/_form.twig" with {
         form_action: "/orders/" ~ order.id ~ "/update",
-        submit_label: "Enregistrer les modifications"
+        submit_label: "Enregistrer les modifications",
+        allow_status_changes: true
     } %}
 {% endblock %}

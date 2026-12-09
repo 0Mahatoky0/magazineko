@@ -24,6 +24,9 @@ class OrderViewsTest extends TestCase
 
         self::assertStringContainsString('action="/orders"', $html);
         self::assertStringContainsString('name="customer_id"', $html);
+        self::assertStringNotContainsString('name="status"', $html);
+        self::assertStringNotContainsString('name="payment_status"', $html);
+        self::assertStringNotContainsString('name="payment_method"', $html);
         self::assertStringContainsString('items[__INDEX__][product_id]', $html);
         self::assertStringContainsString('id="add-order-item"', $html);
         self::assertStringContainsString('<script nonce="test-nonce">', $html);
@@ -48,6 +51,9 @@ class OrderViewsTest extends TestCase
         $html = $this->twig->render('orders/edit.twig', $data);
 
         self::assertStringContainsString('action="/orders/42/update"', $html);
+        self::assertStringContainsString('name="status"', $html);
+        self::assertStringContainsString('name="payment_status"', $html);
+        self::assertStringContainsString('name="payment_method"', $html);
         self::assertStringContainsString('items[0][id]" value="9"', $html);
         self::assertStringContainsString('value="3500"', $html);
     }

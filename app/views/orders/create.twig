@@ -8,6 +8,7 @@
 
     {% include "orders/_form.twig" with {
         form_action: "/orders",
-        submit_label: "Enregistrer la commande"
+        submit_label: "Enregistrer la commande",
+        allow_status_changes: false
     } %}
 {% endblock %}

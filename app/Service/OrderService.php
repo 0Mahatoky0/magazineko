@@ -100,7 +100,7 @@ class OrderService
             throw new InvalidArgumentException('Utilisateur introuvable.');
         }
 
-        $header = $this->validateHeader($data);
+        $header = $this->validateHeader($data, true);
         $items = $this->normalizeItems($data['items'] ?? null, []);
         $total = $this->calculateTotal($items);
 
@@ -193,7 +193,7 @@ class OrderService
      * @param array<string, mixed> $data
      * @return array{customer_id: int, status: string, payment_status: string, payment_method: string|null}
      */
-    private function validateHeader(array $data): array
+    private function validateHeader(array $data, bool $isCreating = false): array
     {
         $customerId = $this->positiveInteger(
             $data['customer_id'] ?? null,
@@ -204,20 +204,26 @@ class OrderService
             throw new InvalidArgumentException('Le client sélectionné est introuvable.');
         }
 
-        $status = $data['status'] ?? '';
-        if (!is_string($status) || !array_key_exists($status, self::STATUSES)) {
-            throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+        $status = 'PENDING';
+        if (!$isCreating) {
+            $status = $data['status'] ?? '';
+            if (!is_string($status) || !array_key_exists($status, self::STATUSES)) {
+                throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+            }
         }
 
-        $paymentStatus = $data['payment_status'] ?? '';
-        if (
-            !is_string($paymentStatus)
-            || !array_key_exists($paymentStatus, self::PAYMENT_STATUSES)
-        ) {
-            throw new InvalidArgumentException('Sélectionne un statut de paiement valide.');
+        $paymentStatus = 'UNPAID';
+        if (!$isCreating) {
+            $paymentStatus = $data['payment_status'] ?? '';
+            if (
+                !is_string($paymentStatus)
+                || !array_key_exists($paymentStatus, self::PAYMENT_STATUSES)
+            ) {
+                throw new InvalidArgumentException('Sélectionne un statut de paiement valide.');
+            }
         }
 
-        $paymentMethod = $data['payment_method'] ?? '';
+        $paymentMethod = $isCreating ? '' : ($data['payment_method'] ?? '');
         if (!is_string($paymentMethod)) {
             throw new InvalidArgumentException('Sélectionne un mode de paiement valide.');
         }

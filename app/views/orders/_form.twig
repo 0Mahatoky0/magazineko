@@ -20,45 +20,47 @@
         </select>
     </div>
 
-    <div>
-        <label for="status">Statut *</label>
-        <select id="status" name="status" required>
-            {% for code, label in statuses %}
-                <option value="{{ code|e('html_attr') }}" {% if order.status == code %}selected{% endif %}>
-                    {{ label|e }}
-                </option>
-            {% endfor %}
-        </select>
-    </div>
+    {% if allow_status_changes %}
+        <div>
+            <label for="status">Statut *</label>
+            <select id="status" name="status" required>
+                {% for code, label in statuses %}
+                    <option value="{{ code|e('html_attr') }}" {% if order.status == code %}selected{% endif %}>
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
 
-    <div>
-        <label for="payment_status">Statut du paiement *</label>
-        <select id="payment_status" name="payment_status" required>
-            {% for code, label in payment_statuses %}
-                <option
-                    value="{{ code|e('html_attr') }}"
-                    {% if order.payment_status == code %}selected{% endif %}
-                >
-                    {{ label|e }}
-                </option>
-            {% endfor %}
-        </select>
-    </div>
+        <div>
+            <label for="payment_status">Statut du paiement *</label>
+            <select id="payment_status" name="payment_status" required>
+                {% for code, label in payment_statuses %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if order.payment_status == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
 
-    <div>
-        <label for="payment_method">Mode de paiement</label>
-        <select id="payment_method" name="payment_method">
-            <option value="">Non renseigné</option>
-            {% for code, label in payment_methods %}
-                <option
-                    value="{{ code|e('html_attr') }}"
-                    {% if order.payment_method == code %}selected{% endif %}
-                >
-                    {{ label|e }}
-                </option>
-            {% endfor %}
-        </select>
-    </div>
+        <div>
+            <label for="payment_method">Mode de paiement</label>
+            <select id="payment_method" name="payment_method">
+                <option value="">Non renseigné</option>
+                {% for code, label in payment_methods %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if order.payment_method == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+    {% endif %}
 
     <h2>Lignes de commande</h2>
     <p>Le prix est repris du produit lors de l’ajout et reste mémorisé sur la commande.</p>
