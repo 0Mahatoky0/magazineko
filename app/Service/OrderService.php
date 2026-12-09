@@ -10,6 +10,7 @@ use App\Model\OrderStatusHistory;
 use App\Model\User;
 use InvalidArgumentException;
 use PDO;
+use RuntimeException;
 
 class OrderService
 {
@@ -18,6 +19,12 @@ class OrderService
         'CONFIRMED' => 'Confirmée',
         'COMPLETED' => 'Terminée',
         'CANCELLED' => 'Annulée',
+    ];
+
+    public const USER_STATUSES = [
+        'PENDING' => 'En attente',
+        'CONFIRMED' => 'Confirmée',
+        'COMPLETED' => 'Terminée',
     ];
 
     public const PAYMENT_STATUSES = [
@@ -61,8 +68,9 @@ class OrderService
             throw new InvalidArgumentException('Utilisateur invalide.');
         }
 
+        $ownerId = $this->isManager($userId) ? null : $userId;
         $orders = [];
-        foreach ($this->orderModel->findAllWithDetails($userId) as $order) {
+        foreach ($this->orderModel->findAllWithDetails($ownerId) as $order) {
             $orders[] = $order->getData();
         }
 
@@ -78,7 +86,9 @@ class OrderService
             throw new InvalidArgumentException('Identifiant de commande invalide.');
         }
 
-        $order = $this->findOrderForUser($id, $userId);
+        $order = $this->isManager($userId)
+            ? $this->orderModel->findWithDetails($id)
+            : $this->findOrderForUser($id, $userId);
         if (!$order) {
             return null;
         }
@@ -206,7 +216,12 @@ class OrderService
 
     public function changeStatus(int $id, int $userId, string $status): bool
     {
-        if (!array_key_exists($status, self::STATUSES)) {
+        if ($status === 'CANCELLED') {
+            throw new InvalidArgumentException(
+                'Seul un gestionnaire peut annuler une commande.'
+            );
+        }
+        if (!array_key_exists($status, self::USER_STATUSES)) {
             throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
         }
 
@@ -236,6 +251,71 @@ class OrderService
 
             return true;
         });
+    }
+
+    public function cancelOrder(int $id, int $managerId): bool
+    {
+        if ($id <= 0) {
+            throw new InvalidArgumentException('Identifiant de commande invalide.');
+        }
+        if (!$this->isManager($managerId)) {
+            throw new InvalidArgumentException('Annulation réservée au gestionnaire.');
+        }
+
+        $order = $this->orderModel->findWithDetails($id);
+        if (!$order) {
+            throw new InvalidArgumentException('Commande introuvable.');
+        }
+
+        $previousStatus = (string) $order->status;
+        if (!in_array($previousStatus, ['PENDING', 'CONFIRMED'], true)) {
+            throw new InvalidArgumentException(
+                'Seules les commandes en attente ou confirmées peuvent être annulées.'
+            );
+        }
+
+        return (bool) $order->transaction(function () use (
+            $order,
+            $id,
+            $managerId,
+            $previousStatus
+        ): bool {
+            $order->copyFrom([
+                'status' => 'CANCELLED',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ])->update();
+
+            $this->recordStatusHistory(
+                $id,
+                $previousStatus,
+                'CANCELLED',
+                $managerId
+            );
+
+            return true;
+        });
+    }
+
+    public function isManager(int $userId): bool
+    {
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Utilisateur invalide.');
+        }
+
+        $statement = $this->db->prepare(
+            'SELECT app_role.name
+             FROM `user` AS app_user
+             INNER JOIN role AS app_role ON app_role.id = app_user.role_id
+             WHERE app_user.id = :user_id
+             LIMIT 1'
+        );
+        if ($statement === false) {
+            throw new RuntimeException('Impossible de vérifier le rôle utilisateur.');
+        }
+
+        $statement->execute(['user_id' => $userId]);
+
+        return $statement->fetchColumn() === 'MANAGER';
     }
 
     private function recordStatusHistory(
@@ -284,7 +364,12 @@ class OrderService
         $status = 'PENDING';
         if (!$isCreating) {
             $status = $data['status'] ?? '';
-            if (!is_string($status) || !array_key_exists($status, self::STATUSES)) {
+            if ($status === 'CANCELLED') {
+                throw new InvalidArgumentException(
+                    'Seul un gestionnaire peut annuler une commande.'
+                );
+            }
+            if (!is_string($status) || !array_key_exists($status, self::USER_STATUSES)) {
                 throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
             }
         }

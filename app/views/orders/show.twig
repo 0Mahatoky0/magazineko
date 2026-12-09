@@ -86,7 +86,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
             <label for="status">Modifier le statut</label>
             <select id="status" name="status" required>
-                {% for code, label in statuses %}
+                {% for code, label in user_statuses %}
                     <option
                         value="{{ code|e('html_attr') }}"
                         {% if order.status == code %}selected{% endif %}
@@ -105,6 +105,17 @@
         >
             <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
             <button type="submit">Supprimer la commande</button>
+        </form>
+    {% endif %}
+
+    {% if is_manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
+        <form
+            action="/orders/{{ order.id|e('html_attr') }}/cancel"
+            method="POST"
+            data-confirm="Annuler cette commande ?"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <button type="submit">Annuler la commande</button>
         </form>
     {% endif %}
 {% endblock %}

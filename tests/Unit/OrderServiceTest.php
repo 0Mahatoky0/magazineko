@@ -39,9 +39,13 @@ class OrderServiceTest extends TestCase
         $this->db->exec($historyMigration);
 
         $this->db->exec(
-            "INSERT INTO user (id, username) VALUES
-                (1, 'manager'),
-                (2, 'other_manager');
+            "INSERT INTO role (id, name) VALUES
+                (1, 'USER'),
+                (2, 'MANAGER');
+             INSERT INTO user (id, username, role_id) VALUES
+                (1, 'user_one', 1),
+                (2, 'user_two', 1),
+                (3, 'manager', 2);
              INSERT INTO customer (id, customer_code, first_name, last_name)
                 VALUES (1, 'CLI-00001', 'Aina', 'Rakoto');
              INSERT INTO category (id, name) VALUES (1, 'Papeterie');
@@ -189,6 +193,25 @@ class OrderServiceTest extends TestCase
         self::assertSame($secondOrderId, (int) $secondUserOrders[0]['id']);
     }
 
+    public function testManagerCanSeeAllOrders(): void
+    {
+        $firstOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '2', 'quantity' => '1'],
+            ],
+        ], 2);
+
+        self::assertCount(2, $this->service->getAllOrders(3));
+        self::assertNotNull($this->service->getOrderById($firstOrderId, 3));
+    }
+
     public function testUserCanChangeTheirOwnOrderStatus(): void
     {
         $orderId = $this->service->createOrder([
@@ -206,7 +229,7 @@ class OrderServiceTest extends TestCase
         self::assertCount(2, $order['status_history']);
         self::assertSame('PENDING', $order['status_history'][1]['old_status']);
         self::assertSame('CONFIRMED', $order['status_history'][1]['new_status']);
-        self::assertSame('manager', $order['status_history'][1]['changed_by_username']);
+        self::assertSame('user_one', $order['status_history'][1]['changed_by_username']);
 
         self::assertTrue($this->service->changeStatus($orderId, 1, 'CONFIRMED'));
         $unchanged = $this->service->getOrderById($orderId, 1);
@@ -224,7 +247,7 @@ class OrderServiceTest extends TestCase
         ], 1);
 
         try {
-            $this->service->changeStatus($orderId, 2, 'CANCELLED');
+            $this->service->changeStatus($orderId, 2, 'CONFIRMED');
             self::fail('Changing another user’s order status should be rejected.');
         } catch (InvalidArgumentException $exception) {
             self::assertSame('Commande introuvable.', $exception->getMessage());
@@ -247,6 +270,64 @@ class OrderServiceTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->service->changeStatus($orderId, 1, 'UNKNOWN');
+    }
+
+    public function testOnlyManagerCanCancelAnotherUsersOrderAndHistoryIsRecorded(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $this->service->changeStatus($orderId, 1, 'CONFIRMED');
+
+        try {
+            $this->service->cancelOrder($orderId, 1);
+            self::fail('A non-manager must not cancel an order.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame(
+                'Annulation réservée au gestionnaire.',
+                $exception->getMessage()
+            );
+        }
+
+        self::assertTrue($this->service->cancelOrder($orderId, 3));
+
+        $order = $this->service->getOrderById($orderId, 3);
+        self::assertNotNull($order);
+        self::assertSame('CANCELLED', $order['status']);
+        self::assertSame('CONFIRMED', $order['status_history'][2]['old_status']);
+        self::assertSame('CANCELLED', $order['status_history'][2]['new_status']);
+        self::assertSame(3, (int) $order['status_history'][2]['user_id']);
+        self::assertSame('manager', $order['status_history'][2]['changed_by_username']);
+    }
+
+    public function testManagerCannotCancelCompletedOrder(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $this->service->changeStatus($orderId, 1, 'COMPLETED');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->cancelOrder($orderId, 3);
+    }
+
+    public function testUserCannotChangeTheirOrderToCancelled(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->changeStatus($orderId, 1, 'CANCELLED');
     }
 
     public function testUserCannotUpdateAnotherUsersOrder(): void
@@ -300,7 +381,16 @@ class OrderServiceTest extends TestCase
     private function createReferenceTables(): void
     {
         $this->db->exec(
-            'CREATE TABLE user (id INTEGER PRIMARY KEY, username TEXT NOT NULL);
+            'CREATE TABLE role (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE
+             );
+             CREATE TABLE user (
+                id INTEGER PRIMARY KEY,
+                username TEXT NOT NULL,
+                role_id INTEGER NOT NULL,
+                FOREIGN KEY (role_id) REFERENCES role(id)
+             );
              CREATE TABLE customer (
                 id INTEGER PRIMARY KEY,
                 customer_code TEXT NOT NULL,

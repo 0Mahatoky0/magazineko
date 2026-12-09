@@ -54,6 +54,21 @@
                                     <button type="submit">Supprimer</button>
                                 </form>
                             {% endif %}
+                            {% if is_manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
+                                <form
+                                    action="/orders/{{ order.id|e('html_attr') }}/cancel"
+                                    method="POST"
+                                    style="display:inline"
+                                    data-confirm="Annuler cette commande ?"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
+                                    <button type="submit">Annuler</button>
+                                </form>
+                            {% endif %}
                         </td>
                     </tr>
                 {% endfor %}

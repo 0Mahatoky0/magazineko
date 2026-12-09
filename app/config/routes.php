@@ -72,6 +72,16 @@ $router->group('', function (Router $router) {
 ]);
 
 $router->group('', function (Router $router) {
+    $router->post('/orders/@id:[0-9]+/cancel', [OrderController::class, 'cancel']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+    static function (array $params = []) {
+        (new RoleMiddleware(['MANAGER']))->before($params);
+    }
+]);
+
+$router->group('', function (Router $router) {
     $router->get('/orders', [OrderController::class, 'index']);
     $router->get('/orders/create', [OrderController::class, 'create']);
     $router->post('/orders', [OrderController::class, 'store']);

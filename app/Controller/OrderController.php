@@ -60,7 +60,9 @@ class OrderController
         $this->app->render('orders/index', [
             'orders' => $this->orderService->getAllOrders($userId),
             'current_user_id' => $userId,
+            'is_manager' => $this->orderService->isManager($userId),
             'statuses' => OrderService::STATUSES,
+            'user_statuses' => OrderService::USER_STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'csrf_token' => $this->generateCsrfToken(),
         ]);
@@ -123,6 +125,7 @@ class OrderController
         $this->app->render('orders/show', [
             'order' => $order,
             'current_user_id' => $userId,
+            'is_manager' => $this->orderService->isManager($userId),
             'statuses' => OrderService::STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
@@ -147,7 +150,7 @@ class OrderController
         }
 
         $status = $data['status'] ?? null;
-        if (!is_string($status) || !array_key_exists($status, OrderService::STATUSES)) {
+        if (!is_string($status) || !array_key_exists($status, OrderService::USER_STATUSES)) {
             $this->app->halt(400, 'Sélectionne un statut de commande valide.');
             return;
         }
@@ -160,6 +163,42 @@ class OrderController
             $this->app->halt(404, $e->getMessage());
         } catch (PDOException $e) {
             $this->app->halt(500, 'Erreur lors de la modification du statut de la commande.');
+        }
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function cancel($id): void
+    {
+        $data = $this->requestData();
+        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
+            $this->app->halt(403, 'Jeton CSRF invalide.');
+            return;
+        }
+
+        $managerId = $this->currentUserId();
+        if ($managerId === null) {
+            return;
+        }
+        if (!$this->orderService->isManager($managerId)) {
+            $this->app->halt(403, 'Annulation réservée au gestionnaire.');
+            return;
+        }
+
+        $orderId = (int) $id;
+        if (!$this->orderService->getOrderById($orderId, $managerId)) {
+            $this->app->halt(404, 'Commande introuvable.');
+            return;
+        }
+
+        try {
+            $this->orderService->cancelOrder($orderId, $managerId);
+            $this->app->redirect('/orders/' . $orderId);
+        } catch (InvalidArgumentException $e) {
+            $this->app->halt(409, $e->getMessage());
+        } catch (PDOException $e) {
+            $this->app->halt(500, 'Erreur lors de l’annulation de la commande.');
         }
     }
 
@@ -258,7 +297,7 @@ class OrderController
             'order' => $order,
             'customers' => $this->customerService->getAllCustomers(),
             'products' => $this->productService->getAllProducts(),
-            'statuses' => OrderService::STATUSES,
+            'statuses' => OrderService::USER_STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
             'csrf_token' => $this->generateCsrfToken(),

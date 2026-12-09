@@ -76,7 +76,7 @@
 | Statuts (en attente, confirmée, terminée, annulée) modifiables depuis la fiche | [x] | 2026-12-09 | … |
 | Liste et détail d'une commande avec le client et les lignes | [x] | … | … |
 | Un utilisateur ne modifie que ses propres commandes | [x] | 2026-12-09 | … |
-| Annulation d'une commande par le gestionnaire | [ ] | … | … |
+| Annulation d'une commande par le gestionnaire | [x] | 2026-12-09 | … |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 

@@ -35,21 +35,24 @@ class Order extends ActiveRecord
     /**
      * @return array<int, self>
      */
-    public function findAllWithDetails(int $userId): array
+    public function findAllWithDetails(?int $userId = null): array
     {
-        $rows = $this->query(
-            'SELECT sales_order.*,
-                    customer.customer_code,
-                    customer.first_name AS customer_first_name,
-                    customer.last_name AS customer_last_name,
-                    app_user.username
-             FROM sales_order
-             INNER JOIN customer ON customer.id = sales_order.customer_id
-             INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id
-             WHERE sales_order.user_id = :user_id
-             ORDER BY sales_order.created_at DESC, sales_order.id DESC',
-            ['user_id' => $userId]
-        );
+        $sql = 'SELECT sales_order.*,
+                       customer.customer_code,
+                       customer.first_name AS customer_first_name,
+                       customer.last_name AS customer_last_name,
+                       app_user.username
+                FROM sales_order
+                INNER JOIN customer ON customer.id = sales_order.customer_id
+                INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id';
+        $params = [];
+        if ($userId !== null) {
+            $sql .= ' WHERE sales_order.user_id = :user_id';
+            $params['user_id'] = $userId;
+        }
+        $sql .= ' ORDER BY sales_order.created_at DESC, sales_order.id DESC';
+
+        $rows = $this->query($sql, $params);
 
         if (!is_array($rows)) {
             return [];
@@ -65,24 +68,27 @@ class Order extends ActiveRecord
         return $orders;
     }
 
-    public function findWithDetails(int $id, int $userId): ?self
+    public function findWithDetails(int $id, ?int $userId = null): ?self
     {
+        $sql = 'SELECT sales_order.*,
+                       customer.customer_code,
+                       customer.first_name AS customer_first_name,
+                       customer.last_name AS customer_last_name,
+                       app_user.username
+                FROM sales_order
+                INNER JOIN customer ON customer.id = sales_order.customer_id
+                INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id
+                WHERE sales_order.id = :id';
+        $params = ['id' => $id];
+        if ($userId !== null) {
+            $sql .= ' AND sales_order.user_id = :user_id';
+            $params['user_id'] = $userId;
+        }
+        $sql .= ' LIMIT 1';
+
         $order = $this->query(
-            'SELECT sales_order.*,
-                    customer.customer_code,
-                    customer.first_name AS customer_first_name,
-                    customer.last_name AS customer_last_name,
-                    app_user.username
-             FROM sales_order
-             INNER JOIN customer ON customer.id = sales_order.customer_id
-             INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id
-             WHERE sales_order.id = :id
-               AND sales_order.user_id = :user_id
-             LIMIT 1',
-            [
-                'id' => $id,
-                'user_id' => $userId,
-            ],
+            $sql,
+            $params,
             null,
             true
         );

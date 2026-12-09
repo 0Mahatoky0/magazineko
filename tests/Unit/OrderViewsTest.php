@@ -88,6 +88,7 @@ class OrderViewsTest extends TestCase
         $html = $this->twig->render('orders/index.twig', [
             'orders' => [$order],
             'current_user_id' => 7,
+            'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'csrf_token' => 'test-token',
@@ -95,7 +96,13 @@ class OrderViewsTest extends TestCase
         $showHtml = $this->twig->render('orders/show.twig', [
             'order' => $order,
             'current_user_id' => 7,
+            'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
+            'user_statuses' => [
+                'PENDING' => 'En attente',
+                'CONFIRMED' => 'Confirmée',
+                'COMPLETED' => 'Terminée',
+            ],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'payment_methods' => [],
             'csrf_token' => 'test-token',
@@ -103,6 +110,7 @@ class OrderViewsTest extends TestCase
         $nonOwnerIndex = $this->twig->render('orders/index.twig', [
             'orders' => [$order],
             'current_user_id' => 8,
+            'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'csrf_token' => 'test-token',
@@ -110,7 +118,31 @@ class OrderViewsTest extends TestCase
         $nonOwnerShow = $this->twig->render('orders/show.twig', [
             'order' => $order,
             'current_user_id' => 8,
+            'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
+            'user_statuses' => [
+                'PENDING' => 'En attente',
+                'CONFIRMED' => 'Confirmée',
+                'COMPLETED' => 'Terminée',
+            ],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'payment_methods' => [],
+            'csrf_token' => 'test-token',
+        ]);
+        $managerIndex = $this->twig->render('orders/index.twig', [
+            'orders' => [$order],
+            'current_user_id' => 8,
+            'is_manager' => true,
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'csrf_token' => 'test-token',
+        ]);
+        $managerShow = $this->twig->render('orders/show.twig', [
+            'order' => $order,
+            'current_user_id' => 8,
+            'is_manager' => true,
+            'statuses' => ['PENDING' => 'En attente'],
+            'user_statuses' => ['PENDING' => 'En attente'],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'payment_methods' => [],
             'csrf_token' => 'test-token',
@@ -134,6 +166,8 @@ class OrderViewsTest extends TestCase
         self::assertStringNotContainsString('/orders/42/edit', $nonOwnerShow);
         self::assertStringNotContainsString('/orders/42/delete', $nonOwnerShow);
         self::assertStringNotContainsString('/orders/42/status', $nonOwnerShow);
+        self::assertStringContainsString('/orders/42/cancel', $managerIndex);
+        self::assertStringContainsString('/orders/42/cancel', $managerShow);
     }
 
     /**
