@@ -1,0 +1,78 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Commandes - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Gestion des commandes</h1>
+
+    <p>
+        <a href="/dashboard">Dashboard</a>
+        |
+        <a href="/orders/create">Créer une commande</a>
+    </p>
+
+    {% if orders is empty %}
+        <p>Aucune commande enregistrée.</p>
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Numéro</th>
+                    <th>Client</th>
+                    <th>Statut</th>
+                    <th>Paiement</th>
+                    <th>Total</th>
+                    <th>Créée le</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td>{{ order.order_number|e }}</td>
+                        <td>{{ order.customer_first_name|e }} {{ order.customer_last_name|e }}</td>
+                        <td>{{ statuses[order.status]|default(order.status)|e }}</td>
+                        <td>{{ payment_statuses[order.payment_status]|default(order.payment_status)|e }}</td>
+                        <td>{{ order.total_amount|number_format(0, ',', ' ') }} Ar</td>
+                        <td>{{ order.created_at|default('-')|e }}</td>
+                        <td>
+                            <a href="/orders/{{ order.id|e('html_attr') }}">Détails</a>
+                            {% if order.user_id == current_user_id %}
+                                |
+                                <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier</a>
+                                <form
+                                    action="/orders/{{ order.id|e('html_attr') }}/delete"
+                                    method="POST"
+                                    style="display:inline"
+                                    data-confirm="Supprimer cette commande et ses lignes ?"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
+                                    <button type="submit">Supprimer</button>
+                                </form>
+                            {% endif %}
+                            {% if is_manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
+                                <form
+                                    action="/orders/{{ order.id|e('html_attr') }}/cancel"
+                                    method="POST"
+                                    style="display:inline"
+                                    data-confirm="Annuler cette commande ?"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
+                                    <button type="submit">Annuler</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}
