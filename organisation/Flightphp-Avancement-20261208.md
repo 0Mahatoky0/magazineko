@@ -75,7 +75,7 @@
 | Total de la commande recalculé à chaque modification des lignes | [ ] | … | … |
 | Statuts (draft, validated, delivered, cancelled) et changements de statut | [ ] | … | … |
 | Liste et détail d'une commande avec le client et les lignes | [ ] | … | … |
-| Un utilisateur ne modifie que ses propres commandes | [ ] | … | … |
+| Un utilisateur ne modifie que ses propres commandes | [x] | 2026-12-09 | … |
 | Annulation d'une commande par le gestionnaire | [ ] | … | … |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**

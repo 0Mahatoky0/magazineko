@@ -55,16 +55,20 @@
 
     <p>
         <a href="/orders">Retour aux commandes</a>
-        |
-        <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier la commande</a>
+        {% if order.user_id == current_user_id %}
+            |
+            <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier la commande</a>
+        {% endif %}
     </p>
 
-    <form
-        action="/orders/{{ order.id|e('html_attr') }}/delete"
-        method="POST"
-        data-confirm="Supprimer cette commande et ses lignes ?"
-    >
-        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
-        <button type="submit">Supprimer la commande</button>
-    </form>
+    {% if order.user_id == current_user_id %}
+        <form
+            action="/orders/{{ order.id|e('html_attr') }}/delete"
+            method="POST"
+            data-confirm="Supprimer cette commande et ses lignes ?"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <button type="submit">Supprimer la commande</button>
+        </form>
+    {% endif %}
 {% endblock %}

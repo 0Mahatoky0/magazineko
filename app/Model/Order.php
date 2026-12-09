@@ -35,7 +35,7 @@ class Order extends ActiveRecord
     /**
      * @return array<int, self>
      */
-    public function findAllWithDetails(): array
+    public function findAllWithDetails(int $userId): array
     {
         $rows = $this->query(
             'SELECT sales_order.*,
@@ -46,7 +46,9 @@ class Order extends ActiveRecord
              FROM sales_order
              INNER JOIN customer ON customer.id = sales_order.customer_id
              INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id
-             ORDER BY sales_order.created_at DESC, sales_order.id DESC'
+             WHERE sales_order.user_id = :user_id
+             ORDER BY sales_order.created_at DESC, sales_order.id DESC',
+            ['user_id' => $userId]
         );
 
         if (!is_array($rows)) {
@@ -63,7 +65,7 @@ class Order extends ActiveRecord
         return $orders;
     }
 
-    public function findWithDetails(int $id): ?self
+    public function findWithDetails(int $id, int $userId): ?self
     {
         $order = $this->query(
             'SELECT sales_order.*,
@@ -75,8 +77,12 @@ class Order extends ActiveRecord
              INNER JOIN customer ON customer.id = sales_order.customer_id
              INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id
              WHERE sales_order.id = :id
+               AND sales_order.user_id = :user_id
              LIMIT 1',
-            ['id' => $id],
+            [
+                'id' => $id,
+                'user_id' => $userId,
+            ],
             null,
             true
         );

@@ -52,10 +52,14 @@ class OrderService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function getAllOrders(): array
+    public function getAllOrders(int $userId): array
     {
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Utilisateur invalide.');
+        }
+
         $orders = [];
-        foreach ($this->orderModel->findAllWithDetails() as $order) {
+        foreach ($this->orderModel->findAllWithDetails($userId) as $order) {
             $orders[] = $order->getData();
         }
 
@@ -65,13 +69,13 @@ class OrderService
     /**
      * @return array<string, mixed>|null
      */
-    public function getOrderById(int $id): ?array
+    public function getOrderById(int $id, int $userId): ?array
     {
         if ($id <= 0) {
             throw new InvalidArgumentException('Identifiant de commande invalide.');
         }
 
-        $order = $this->orderModel->findWithDetails($id);
+        $order = $this->findOrderForUser($id, $userId);
         if (!$order) {
             return null;
         }
@@ -136,13 +140,9 @@ class OrderService
     /**
      * @param array<string, mixed> $data
      */
-    public function updateOrder(int $id, array $data): bool
+    public function updateOrder(int $id, int $userId, array $data): bool
     {
-        if ($id <= 0) {
-            throw new InvalidArgumentException('Identifiant de commande invalide.');
-        }
-
-        $order = $this->orderModel->findWithDetails($id);
+        $order = $this->findOrderForUser($id, $userId);
         if (!$order) {
             throw new InvalidArgumentException('Commande introuvable.');
         }
@@ -174,19 +174,27 @@ class OrderService
         });
     }
 
-    public function deleteOrder(int $id): bool
+    public function deleteOrder(int $id, int $userId): bool
+    {
+        $order = $this->findOrderForUser($id, $userId);
+        if (!$order) {
+            throw new InvalidArgumentException('Commande introuvable.');
+        }
+
+        return $order->delete();
+    }
+
+    private function findOrderForUser(int $id, int $userId): ?Order
     {
         if ($id <= 0) {
             throw new InvalidArgumentException('Identifiant de commande invalide.');
         }
 
-        $order = new Order($this->db);
-        $order->find($id);
-        if (!$order->isHydrated()) {
-            throw new InvalidArgumentException('Commande introuvable.');
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Utilisateur invalide.');
         }
 
-        return $order->delete();
+        return $this->orderModel->findWithDetails($id, $userId);
     }
 
     /**

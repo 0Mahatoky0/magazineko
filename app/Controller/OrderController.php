@@ -52,8 +52,14 @@ class OrderController
 
     public function index(): void
     {
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
         $this->app->render('orders/index', [
-            'orders' => $this->orderService->getAllOrders(),
+            'orders' => $this->orderService->getAllOrders($userId),
+            'current_user_id' => $userId,
             'statuses' => OrderService::STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'csrf_token' => $this->generateCsrfToken(),
@@ -103,7 +109,12 @@ class OrderController
      */
     public function show($id): void
     {
-        $order = $this->orderService->getOrderById((int) $id);
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $order = $this->orderService->getOrderById((int) $id, $userId);
         if (!$order) {
             $this->app->halt(404, 'Commande introuvable.');
             return;
@@ -111,6 +122,7 @@ class OrderController
 
         $this->app->render('orders/show', [
             'order' => $order,
+            'current_user_id' => $userId,
             'statuses' => OrderService::STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
@@ -123,7 +135,12 @@ class OrderController
      */
     public function edit($id): void
     {
-        $order = $this->orderService->getOrderById((int) $id);
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $order = $this->orderService->getOrderById((int) $id, $userId);
         if (!$order) {
             $this->app->halt(404, 'Commande introuvable.');
             return;
@@ -138,20 +155,25 @@ class OrderController
     public function update($id): void
     {
         $orderId = (int) $id;
-        $order = $this->orderService->getOrderById($orderId);
-        if (!$order) {
-            $this->app->halt(404, 'Commande introuvable.');
-            return;
-        }
-
         $data = $this->requestData();
         if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
             $this->app->halt(403, 'Jeton CSRF invalide.');
             return;
         }
 
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
+        $order = $this->orderService->getOrderById($orderId, $userId);
+        if (!$order) {
+            $this->app->halt(404, 'Commande introuvable.');
+            return;
+        }
+
         try {
-            $this->orderService->updateOrder($orderId, $data);
+            $this->orderService->updateOrder($orderId, $userId, $data);
             $this->app->redirect('/orders/' . $orderId);
         } catch (InvalidArgumentException $e) {
             $this->renderForm(
@@ -175,8 +197,13 @@ class OrderController
             return;
         }
 
+        $userId = $this->currentUserId();
+        if ($userId === null) {
+            return;
+        }
+
         try {
-            $this->orderService->deleteOrder((int) $id);
+            $this->orderService->deleteOrder((int) $id, $userId);
             $this->app->redirect('/orders');
         } catch (InvalidArgumentException $e) {
             $this->app->halt(404, $e->getMessage());

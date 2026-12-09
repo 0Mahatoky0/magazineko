@@ -34,7 +34,9 @@ class OrderServiceTest extends TestCase
         $this->db->exec($migration);
 
         $this->db->exec(
-            "INSERT INTO user (id, username) VALUES (1, 'manager');
+            "INSERT INTO user (id, username) VALUES
+                (1, 'manager'),
+                (2, 'other_manager');
              INSERT INTO customer (id, customer_code, first_name, last_name)
                 VALUES (1, 'CLI-00001', 'Aina', 'Rakoto');
              INSERT INTO category (id, name) VALUES (1, 'Papeterie');
@@ -66,7 +68,7 @@ class OrderServiceTest extends TestCase
             ],
         ], 1);
 
-        $order = $this->service->getOrderById($orderId);
+        $order = $this->service->getOrderById($orderId, 1);
         self::assertNotNull($order);
         self::assertSame('CMD-000001', $order['order_number']);
         self::assertSame('PENDING', $order['status']);
@@ -74,9 +76,9 @@ class OrderServiceTest extends TestCase
         self::assertNull($order['payment_method']);
         self::assertSame(15000, (int) $order['total_amount']);
         self::assertSame(3500, (int) $order['items'][0]['unit_price']);
-        self::assertSame(1, count($this->service->getAllOrders()));
+        self::assertSame(1, count($this->service->getAllOrders(1)));
 
-        $this->service->updateOrder($orderId, [
+        $this->service->updateOrder($orderId, 1, [
             'customer_id' => '1',
             'status' => 'CONFIRMED',
             'payment_status' => 'PAID',
@@ -91,7 +93,7 @@ class OrderServiceTest extends TestCase
             ],
         ]);
 
-        $updated = $this->service->getOrderById($orderId);
+        $updated = $this->service->getOrderById($orderId, 1);
         self::assertNotNull($updated);
         self::assertSame('CONFIRMED', $updated['status']);
         self::assertSame('PAID', $updated['payment_status']);
@@ -104,8 +106,8 @@ class OrderServiceTest extends TestCase
         ));
         self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM stock_movement'));
 
-        self::assertTrue($this->service->deleteOrder($orderId));
-        self::assertNull($this->service->getOrderById($orderId));
+        self::assertTrue($this->service->deleteOrder($orderId, 1));
+        self::assertNull($this->service->getOrderById($orderId, 1));
         self::assertSame(0, $this->queryInteger('SELECT COUNT(*) FROM order_item'));
     }
 
@@ -131,11 +133,95 @@ class OrderServiceTest extends TestCase
             ],
         ], 1);
 
-        $order = $this->service->getOrderById($orderId);
+        $order = $this->service->getOrderById($orderId, 1);
         self::assertNotNull($order);
         self::assertSame('PENDING', $order['status']);
         self::assertSame('UNPAID', $order['payment_status']);
         self::assertNull($order['payment_method']);
+    }
+
+    public function testUserCannotReadAnotherUsersOrderThroughOwnerScopedLookup(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        self::assertNull($this->service->getOrderById($orderId, 2));
+    }
+
+    public function testUsersOnlySeeTheirOwnOrdersInTheList(): void
+    {
+        $firstOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $secondOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '2', 'quantity' => '1'],
+            ],
+        ], 2);
+
+        $firstUserOrders = $this->service->getAllOrders(1);
+        $secondUserOrders = $this->service->getAllOrders(2);
+
+        self::assertCount(1, $firstUserOrders);
+        self::assertSame($firstOrderId, (int) $firstUserOrders[0]['id']);
+        self::assertCount(1, $secondUserOrders);
+        self::assertSame($secondOrderId, (int) $secondUserOrders[0]['id']);
+    }
+
+    public function testUserCannotUpdateAnotherUsersOrder(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        try {
+            $this->service->updateOrder($orderId, 2, [
+                'customer_id' => '1',
+                'status' => 'CANCELLED',
+                'payment_status' => 'UNPAID',
+                'payment_method' => '',
+                'items' => [
+                    ['product_id' => '1', 'quantity' => '1'],
+                ],
+            ]);
+            self::fail('Updating another user’s order should be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Commande introuvable.', $exception->getMessage());
+        }
+
+        $order = $this->service->getOrderById($orderId, 1);
+        self::assertNotNull($order);
+        self::assertSame('PENDING', $order['status']);
+    }
+
+    public function testUserCannotDeleteAnotherUsersOrder(): void
+    {
+        $orderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        try {
+            $this->service->deleteOrder($orderId, 2);
+            self::fail('Deleting another user’s order should be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Commande introuvable.', $exception->getMessage());
+        }
+
+        self::assertNotNull($this->service->getOrderById($orderId, 1));
     }
 
     private function createReferenceTables(): void

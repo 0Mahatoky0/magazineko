@@ -63,6 +63,7 @@ class OrderViewsTest extends TestCase
         $order = [
             'id' => 42,
             'order_number' => 'CMD-000042',
+            'user_id' => 7,
             'customer_code' => 'CLI-00007',
             'customer_first_name' => 'Aina',
             'customer_last_name' => 'Rakoto',
@@ -80,12 +81,29 @@ class OrderViewsTest extends TestCase
         ];
         $html = $this->twig->render('orders/index.twig', [
             'orders' => [$order],
+            'current_user_id' => 7,
             'statuses' => ['PENDING' => 'En attente'],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'csrf_token' => 'test-token',
         ]);
         $showHtml = $this->twig->render('orders/show.twig', [
             'order' => $order,
+            'current_user_id' => 7,
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'payment_methods' => [],
+            'csrf_token' => 'test-token',
+        ]);
+        $nonOwnerIndex = $this->twig->render('orders/index.twig', [
+            'orders' => [$order],
+            'current_user_id' => 8,
+            'statuses' => ['PENDING' => 'En attente'],
+            'payment_statuses' => ['UNPAID' => 'Non payée'],
+            'csrf_token' => 'test-token',
+        ]);
+        $nonOwnerShow = $this->twig->render('orders/show.twig', [
+            'order' => $order,
+            'current_user_id' => 8,
             'statuses' => ['PENDING' => 'En attente'],
             'payment_statuses' => ['UNPAID' => 'Non payée'],
             'payment_methods' => [],
@@ -101,6 +119,10 @@ class OrderViewsTest extends TestCase
         );
         self::assertStringContainsString('Stylo bleu', $showHtml);
         self::assertStringContainsString('7 000 Ar', $showHtml);
+        self::assertStringNotContainsString('/orders/42/edit', $nonOwnerIndex);
+        self::assertStringNotContainsString('/orders/42/delete', $nonOwnerIndex);
+        self::assertStringNotContainsString('/orders/42/edit', $nonOwnerShow);
+        self::assertStringNotContainsString('/orders/42/delete', $nonOwnerShow);
     }
 
     /**
