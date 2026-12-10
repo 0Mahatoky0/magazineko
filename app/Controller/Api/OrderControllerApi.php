@@ -52,6 +52,25 @@ class OrderControllerApi
         }
 
         $query = $this->app->request()->query;
+        $searchValue = $query['search'] ?? '';
+        $search = is_string($searchValue) ? trim($searchValue) : '';
+
+        $pageValue = filter_var(
+            $query['page'] ?? 1,
+            FILTER_VALIDATE_INT
+        );
+        $page = $pageValue !== false && $pageValue > 0 ? $pageValue : 1;
+
+        $perPageValue = filter_var(
+            $query['per_page'] ?? 10,
+            FILTER_VALIDATE_INT
+        );
+        $perPage = $perPageValue !== false
+            && $perPageValue >= 1
+            && $perPageValue <= 100
+            ? $perPageValue
+            : 10;
+
         $orderByValue = $query['order_by'] ?? null;
         $orderBy = is_string($orderByValue)
             && in_array($orderByValue, OrderService::SORTABLE_COLUMNS, true)
@@ -64,12 +83,13 @@ class OrderControllerApi
             ? 'ASC'
             : 'DESC';
 
-        $this->app->json([
-            'data' => $this->orderService->getAllOrders(
-                $userId,
-                $orderBy,
-                $direction
-            ),
-        ]);
+        $this->app->json($this->orderService->searchOrders(
+            $userId,
+            $search,
+            $page,
+            $perPage,
+            $orderBy,
+            $direction
+        ));
     }
 }

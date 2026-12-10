@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Model\Category;
+use RuntimeException;
 use InvalidArgumentException;
 use PDOException;
 
@@ -15,10 +16,58 @@ class CategoryService
     ];
 
     private Category $categoryModel;
+    private ?ListService $listService;
 
-    public function __construct(Category $categoryModel)
+    public function __construct(
+        Category $categoryModel,
+        ?ListService $listService = null
+    )
     {
         $this->categoryModel = $categoryModel;
+        $this->listService = $listService;
+    }
+
+    /**
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchCategories(
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $direction = 'ASC'
+    ): array {
+        if ($this->listService === null) {
+            throw new RuntimeException('Le service de liste des catégories n’est pas configuré.');
+        }
+
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'name';
+        }
+
+        $pagination = $this->listService->search(
+            'category',
+            ['name', 'description'],
+            $term,
+            $page,
+            $perPage,
+            $orderBy,
+            $direction
+        );
+
+        if ($page > $pagination['last_page']) {
+            $pagination = $this->listService->search(
+                'category',
+                ['name', 'description'],
+                $term,
+                $pagination['last_page'],
+                $perPage,
+                $orderBy,
+                $direction
+            );
+        }
+
+        return $pagination;
     }
 
     public function getAllCategories(

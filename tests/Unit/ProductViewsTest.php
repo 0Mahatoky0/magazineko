@@ -38,6 +38,12 @@ class ProductViewsTest extends TestCase
             'error' => null,
         ]);
 
+        $this->assertStringContainsString('data-list-route="products"', $html);
+        $this->assertStringContainsString('data-list-form', $html);
+        $this->assertStringContainsString(
+            'src="/js/product-list.js"',
+            $html
+        );
         $this->assertStringContainsString('/products/3/delete', $html);
         $this->assertStringContainsString(
             'order_by=name&amp;direction=DESC',

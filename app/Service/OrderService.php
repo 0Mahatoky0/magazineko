@@ -103,6 +103,67 @@ class OrderService
     }
 
     /**
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchOrders(
+        int $userId,
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $direction = 'DESC'
+    ): array {
+        if ($userId <= 0) {
+            throw new InvalidArgumentException('Utilisateur invalide.');
+        }
+
+        if (
+            $page < 1
+            || $perPage < 1
+            || $perPage > 100
+            || ($page - 1) > intdiv(PHP_INT_MAX, $perPage)
+        ) {
+            throw new InvalidArgumentException('Pagination de commandes invalide.');
+        }
+
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'created_at';
+        }
+
+        $direction = strtoupper($direction);
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'DESC';
+        }
+
+        $ownerId = $this->isManager($userId) ? null : $userId;
+        $total = $this->countOrders($ownerId, $term);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+
+        $orders = [];
+        foreach (
+            $this->orderModel->findAllWithDetails(
+                $ownerId,
+                $orderBy,
+                $direction,
+                $perPage,
+                ($page - 1) * $perPage,
+                $term
+            ) as $order
+        ) {
+            $orders[] = $order->getData();
+        }
+
+        return [
+            'data' => $orders,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'last_page' => $lastPage,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function getOrderById(int $id, int $userId): ?array
@@ -341,6 +402,51 @@ class OrderService
         $statement->execute(['user_id' => $userId]);
 
         return $statement->fetchColumn() === 'MANAGER';
+    }
+
+    private function countOrders(?int $ownerId, string $term): int
+    {
+        $sql = 'SELECT COUNT(*)
+                FROM sales_order
+                INNER JOIN customer ON customer.id = sales_order.customer_id
+                INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id';
+        $conditions = [];
+        $parameters = [];
+        if ($ownerId !== null) {
+            $conditions[] = 'sales_order.user_id = :user_id';
+            $parameters['user_id'] = $ownerId;
+        }
+        if ($term !== '') {
+            $conditions[] = '(
+                sales_order.order_number LIKE :search_order
+                OR customer.customer_code LIKE :search_code
+                OR customer.first_name LIKE :search_first_name
+                OR customer.last_name LIKE :search_last_name
+                OR app_user.username LIKE :search_username
+                OR sales_order.status LIKE :search_status
+                OR sales_order.payment_status LIKE :search_payment_status
+            )';
+            $searchTerm = '%' . $term . '%';
+            $parameters['search_order'] = $searchTerm;
+            $parameters['search_code'] = $searchTerm;
+            $parameters['search_first_name'] = $searchTerm;
+            $parameters['search_last_name'] = $searchTerm;
+            $parameters['search_username'] = $searchTerm;
+            $parameters['search_status'] = $searchTerm;
+            $parameters['search_payment_status'] = $searchTerm;
+        }
+        if ($conditions !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+
+        $statement = $this->db->prepare($sql);
+        if ($statement === false) {
+            throw new RuntimeException('Impossible de compter les commandes.');
+        }
+
+        $statement->execute($parameters);
+
+        return (int) $statement->fetchColumn();
     }
 
     private function recordStatusHistory(

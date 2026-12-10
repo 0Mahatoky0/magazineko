@@ -140,20 +140,27 @@ class ApiListControllerTest extends TestCase
     {
         $db = new SimplePdo('sqlite::memory:');
         $db->exec(
-            'CREATE TABLE product (
+            'CREATE TABLE category (
                 id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            );
+            CREATE TABLE product (
+                id INTEGER PRIMARY KEY,
+                category_id INTEGER NOT NULL,
                 sku TEXT NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
                 purchase_price INTEGER NOT NULL,
                 selling_price INTEGER NOT NULL,
                 stock_quantity INTEGER NOT NULL,
+                stock_alert_threshold INTEGER NOT NULL,
                 is_active INTEGER NOT NULL
             );
+            INSERT INTO category (id, name) VALUES (1, "Papeterie");
             INSERT INTO product (
-                sku, name, description, purchase_price, selling_price,
-                stock_quantity, is_active
-            ) VALUES ("SKU-1", "Cahier", "Papier", 100, 150, 5, 1)'
+                category_id, sku, name, description, purchase_price, selling_price,
+                stock_quantity, stock_alert_threshold, is_active
+            ) VALUES (1, "SKU-1", "Cahier", "Papier", 100, 150, 5, 1, 1)'
         );
 
         $app = $this->createApp(['search' => 'Cahier']);
@@ -161,7 +168,8 @@ class ApiListControllerTest extends TestCase
             ->method('json')
             ->with($this->callback(static function (array $result): bool {
                 return $result['total'] === 1
-                    && $result['data'][0]['sku'] === 'SKU-1';
+                    && $result['data'][0]['sku'] === 'SKU-1'
+                    && $result['data'][0]['category_name'] === 'Papeterie';
             }));
 
         (new ProductControllerApi($app, $db))->index();
