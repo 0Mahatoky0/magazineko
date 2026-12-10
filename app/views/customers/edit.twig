@@ -1,21 +1,26 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Modifier un client - Magazineko{% endblock %}
 
 {% block content %}
 
-    <h1>Modifier le client {{ customer.customer_code }}</h1>
+    <h1>Modifier le client {{ customer.customer_code|e }}</h1>
 
-    <a href="/customers/{{ customer.id }}">Retour aux détails</a>
+    <a href="/customers/{{ customer.id|e('html_attr') }}">Retour aux détails</a>
 
-    {% for error in errors %}
-        <p style="color:red">{{ error }}</p>
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
     {% endfor %}
 
-    <form action="/customers/{{ customer.id }}/update" method="POST">
+    {% for error in errors|default([]) %}
+        <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
+    {% endfor %}
 
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <form action="/customers/{{ customer.id|e('html_attr') }}/update" method="POST" id="customerEditForm">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
 
         <div>
             <label for="first_name">Prénom *</label>
@@ -23,9 +28,15 @@
                 type="text"
                 id="first_name"
                 name="first_name"
-                value="{{ customer.first_name }}"
+                value="{{ flash_old.first_name|default(customer.first_name)|e('html_attr') }}"
+                class="{{ flash_errors.first_name is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.first_name is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.first_name %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -34,9 +45,15 @@
                 type="text"
                 id="last_name"
                 name="last_name"
-                value="{{ customer.last_name }}"
+                value="{{ flash_old.last_name|default(customer.last_name)|e('html_attr') }}"
+                class="{{ flash_errors.last_name is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.last_name is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.last_name %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -45,8 +62,14 @@
                 type="text"
                 id="phone"
                 name="phone"
-                value="{{ customer.phone|default('') }}"
+                value="{{ flash_old.phone|default(customer.phone|default(''))|e('html_attr') }}"
+                class="{{ flash_errors.phone is defined ? 'input-error' : '' }}"
             >
+            {% if flash_errors.phone is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.phone %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -55,17 +78,47 @@
                 type="email"
                 id="email"
                 name="email"
-                value="{{ customer.email|default('') }}"
+                value="{{ flash_old.email|default(customer.email|default(''))|e('html_attr') }}"
+                class="{{ flash_errors.email is defined ? 'input-error' : '' }}"
             >
+            {% if flash_errors.email is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.email %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
             <label for="address">Adresse</label>
-            <textarea id="address" name="address">{{ customer.address|default('') }}</textarea>
+            <textarea
+                id="address"
+                name="address"
+                class="{{ flash_errors.address is defined ? 'input-error' : '' }}"
+            >{{ flash_old.address|default(customer.address|default(''))|e }}</textarea>
+            {% if flash_errors.address is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.address %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
-        <button type="submit">Enregistrer les modifications</button>
+        <button type="submit" id="customerEditBtn">Enregistrer les modifications</button>
 
     </form>
+
+    <script>
+    document.getElementById('customerEditForm')?.addEventListener('submit', function (e) {
+        const btn = document.getElementById('customerEditBtn');
+        if (!btn || !this.checkValidity()) {
+            return;
+        }
+        if (btn.disabled) {
+            e.preventDefault();
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Enregistrement...';
+    });
+    </script>
 
 {% endblock %}
