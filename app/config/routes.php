@@ -14,6 +14,10 @@ use App\Controller\CategoryController;
 use App\Controller\ProductController;
 use App\Controller\CustomerController;
 use App\Controller\OrderController;
+use App\Controller\Api\CategoryControllerApi;
+use App\Controller\Api\CustomerControllerApi;
+use App\Controller\Api\OrderControllerApi;
+use App\Controller\Api\ProductControllerApi;
 use App\Middleware\RoleMiddleware;
 use App\Controller\AuthController;
 use App\Controller\HomeController;
@@ -47,6 +51,16 @@ $router->group('', function (Router $router) use ($config) {
         });
     }
 }, [SecurityHeadersMiddleware::class]);
+
+$router->group('/api', function (Router $router) {
+    $router->get('/customers', [CustomerControllerApi::class, 'index']);
+    $router->get('/products', [ProductControllerApi::class, 'index']);
+    $router->get('/categories', [CategoryControllerApi::class, 'index']);
+    $router->get('/orders', [OrderControllerApi::class, 'index']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+]);
 
 $auth = new AuthController();
 
