@@ -61,15 +61,21 @@ $router->group('', function (Router $router) use ($auth) {
     $router->post('/logout', [$auth, 'logout']);
 }, [SecurityHeadersMiddleware::class]);
 
+
 $router->group('', function (Router $router) {
     $router->get('/dashboard', [
         DashboardController::class,
         'index'
     ]);
+    $router->get('/dashboard/test-flash', [
+        DashboardController::class,
+        'test'
+    ]);
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class
 ]);
+
 
 $router->group('', function (Router $router) {
     $router->post('/orders/@id:[0-9]+/cancel', [OrderController::class, 'cancel']);
