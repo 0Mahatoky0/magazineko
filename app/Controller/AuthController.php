@@ -155,8 +155,6 @@ class AuthController
             'last_name' => $_POST['last_name'] ?? '',
             'username' => $_POST['username'] ?? '',
             'email' => $_POST['email'] ?? '',
-            'password' => $_POST['password'] ?? '',
-            'password_confirmation' => $_POST['password_confirmation'] ?? '',
         ];
     }
 }

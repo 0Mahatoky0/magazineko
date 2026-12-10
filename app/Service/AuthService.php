@@ -21,15 +21,34 @@ class AuthService
     /**
      * Authentifie un utilisateur avec son username ou son email.
      */
+    /**
+     * Authentifie un utilisateur avec son username ou son email.
+     *
+     * @param string $identifier L'identifiant de l'utilisateur (username ou email).
+     * @param string $password Le mot de passe de l'utilisateur.
+     * @return User L'utilisateur authentifié.
+     * @throws ValidationException
+     * @throws Exception
+     */
     public function login(string $identifier, string $password): User
     {
-        $identifier = trim($identifier);
+        $validator = (new Validator([
+            'identifier' => $identifier,
+            'password' => $password,
+        ], $this->db))
+            ->required('identifier', 'L’identifiant')
+            ->required('password', 'Le mot de passe');
 
-        if ($identifier === '' || $password === '') {
-            $message = 'Veuillez remplir tous les champs.';
-            $this->flash?->error($message);
-            throw new Exception($message);
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld(['identifier' => $identifier]);
+            $this->flash?->error('Veuillez remplir tous les champs.');
+
+            throw new ValidationException($errors);
         }
+
+        $identifier = trim($identifier);
 
         $query = $this->db->prepare(
             'SELECT *

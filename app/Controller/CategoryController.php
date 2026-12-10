@@ -4,6 +4,9 @@ namespace App\Controller;
 
 use App\Model\Category;
 use App\Service\CategoryService;
+use App\Service\Csrf;
+use App\Service\Flash;
+use App\Service\ValidationException;
 use Flight;
 use InvalidArgumentException;
 use PDOException;
@@ -11,41 +14,41 @@ use PDOException;
 class CategoryController
 {
     private CategoryService $categoryService;
+    private Flash $flash;
 
-    public function __construct()
+    public function __construct(Flash $flash)
     {
-        $categoryModel = new Category(Flight::db());
-        $this->categoryService = new CategoryService($categoryModel);
+        $this->flash = $flash;
+        $db = Flight::db();
+        $categoryModel = new Category($db);
+        $this->categoryService = new CategoryService($categoryModel, $db, $this->flash);
     }
 
-    /**
-     * Affiche toutes les catégories.
-     */
     public function index()
     {
         $categories = $this->categoryService->getAllCategories();
 
         Flight::render('categories/index.twig', [
             'categories' => $categories,
-            'csrf_token' => $this->generateCsrfToken(),
-            'error' => null
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
+            'error' => null,
         ]);
     }
 
-    /**
-     * Affiche le formulaire de création.
-     */
     public function create()
     {
         Flight::render('categories/create.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
-            'errors' => []
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
+            'errors' => [],
         ]);
     }
 
-    /**
-     * Affiche les détails d'une catégorie.
-     */
     public function show(string $id): void
     {
         $category = $this->categoryService->getCategoryById((int) $id);
@@ -57,17 +60,18 @@ class CategoryController
 
         Flight::render('categories/show.twig', [
             'category' => $category,
-            'csrf_token' => $this->generateCsrfToken()
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
         ]);
     }
 
-    /**
-     * Enregistre une catégorie.
-     */
     public function store()
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getCategoryOldValues());
+
+            Flight::redirect('/categories/create');
             return;
         }
 
@@ -75,20 +79,18 @@ class CategoryController
             $this->categoryService->createCategory($_POST);
 
             Flight::redirect('/categories');
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/categories/create');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::render('categories/create.twig', [
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()],
-                'old' => $_POST
-            ]);
+            Flight::redirect('/categories/create');
+            return;
         } catch (PDOException $e) {
             Flight::halt(500, 'Une erreur est survenue lors de la création de la catégorie.');
         }
     }
 
-    /**
-     * Affiche le formulaire de modification.
-     */
     public function edit($id)
     {
         $category = $this->categoryService->getCategoryById((int) $id);
@@ -100,18 +102,21 @@ class CategoryController
 
         Flight::render('categories/edit.twig', [
             'category' => $category,
-            'csrf_token' => $this->generateCsrfToken(),
-            'errors' => []
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
+            'errors' => [],
         ]);
     }
 
-    /**
-     * Met à jour une catégorie.
-     */
     public function update($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getCategoryOldValues());
+
+            Flight::redirect("/categories/{$id}/edit");
             return;
         }
 
@@ -119,34 +124,24 @@ class CategoryController
             $this->categoryService->updateCategory((int) $id, $_POST);
 
             Flight::redirect('/categories');
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect("/categories/{$id}/edit");
+            return;
         } catch (InvalidArgumentException $e) {
-            $category = $this->categoryService->getCategoryById((int) $id);
-
-            if (!$category) {
-                Flight::halt(404, 'Catégorie introuvable.');
-                return;
-            }
-
-            $category['name'] = $_POST['name'] ?? $category['name'];
-            $category['description'] = $_POST['description'] ?? $category['description'];
-
-            Flight::render('categories/edit.twig', [
-                'category' => $category,
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()]
-            ]);
+            Flight::redirect("/categories/{$id}/edit");
+            return;
         } catch (PDOException $e) {
             Flight::halt(500, 'Une erreur est survenue lors de la modification de la catégorie.');
         }
     }
 
-    /**
-     * Supprime une catégorie.
-     */
     public function delete($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+
+            Flight::redirect('/categories');
             return;
         }
 
@@ -154,42 +149,20 @@ class CategoryController
             $this->categoryService->deleteCategory((int) $id);
 
             Flight::redirect('/categories');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::render('categories/index.twig', [
-                'categories' => $this->categoryService->getAllCategories(),
-                'csrf_token' => $this->generateCsrfToken(),
-                'error' => $e->getMessage()
-            ]);
+            Flight::redirect('/categories');
+            return;
         } catch (PDOException $e) {
             Flight::halt(500, 'Une erreur est survenue lors de la suppression de la catégorie.');
         }
     }
 
-    /**
-     * Génère un jeton CSRF.
-     */
-    private function generateCsrfToken(): string
+    private function getCategoryOldValues(): array
     {
-        $session = Flight::session();
-        $token = $session->get('csrf_token');
-
-        if (!$token) {
-            $token = bin2hex(random_bytes(32));
-            $session->set('csrf_token', $token);
-        }
-
-        return $token;
-    }
-
-    /**
-     * Vérifie le jeton CSRF.
-     */
-    private function verifyCsrfToken(string $token): bool
-    {
-        $sessionToken = Flight::session()->get('csrf_token');
-
-        return $sessionToken !== null
-            && $token !== ''
-            && hash_equals($sessionToken, $token);
+        return [
+            'name' => $_POST['name'] ?? '',
+            'description' => $_POST['description'] ?? '',
+        ];
     }
 }
