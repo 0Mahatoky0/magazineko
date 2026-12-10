@@ -23,12 +23,19 @@ class Csrf
 
     public static function verify(?string $token): bool
     {
-        $sessionToken = Flight::session()->get(self::SESSION_KEY);
+        $session = Flight::session();
+        $sessionToken = $session->get(self::SESSION_KEY);
 
-        return is_string($token)
+        $isValid = is_string($token)
             && $token !== ''
             && is_string($sessionToken)
             && $sessionToken !== ''
             && hash_equals($sessionToken, $token);
+
+        if ($isValid) {
+            $session->delete(self::SESSION_KEY);
+        }
+
+        return $isValid;
     }
 }
