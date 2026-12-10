@@ -5,6 +5,12 @@
 {% block content %}
     <h1>Commande {{ order.order_number|e }}</h1>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     <p>
         <strong>Client :</strong>
         {{ order.customer_code|e }} —
@@ -58,7 +64,7 @@
                 {% for item in order.items %}
                     <tr>
                         <td>{{ item.product_name|e }}</td>
-                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.quantity|e }}</td>
                         <td>{{ item.unit_price|number_format(0, ',', ' ') }} Ar</td>
                         <td>{{ (item.quantity * item.unit_price)|number_format(0, ',', ' ') }} Ar</td>
                     </tr>
@@ -82,7 +88,7 @@
     </p>
 
     {% if order.user_id == current_user_id %}
-        <form action="/orders/{{ order.id|e('html_attr') }}/status" method="POST">
+        <form action="/orders/{{ order.id|e('html_attr') }}/status" method="POST" class="order-show-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
             <label for="status">Modifier le statut</label>
             <select id="status" name="status" required>
@@ -95,16 +101,17 @@
                     </option>
                 {% endfor %}
             </select>
-            <button type="submit">Enregistrer le statut</button>
+            <button type="submit" class="order-show-btn">Enregistrer le statut</button>
         </form>
 
         <form
             action="/orders/{{ order.id|e('html_attr') }}/delete"
             method="POST"
             data-confirm="Supprimer cette commande et ses lignes ?"
+            class="order-show-form"
         >
             <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
-            <button type="submit">Supprimer la commande</button>
+            <button type="submit" class="order-show-btn">Supprimer la commande</button>
         </form>
     {% endif %}
 
@@ -113,9 +120,31 @@
             action="/orders/{{ order.id|e('html_attr') }}/cancel"
             method="POST"
             data-confirm="Annuler cette commande ?"
+            class="order-show-form"
         >
             <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
-            <button type="submit">Annuler la commande</button>
+            <button type="submit" class="order-show-btn">Annuler la commande</button>
         </form>
     {% endif %}
+
+    <script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
+    document.querySelectorAll('.order-show-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            const btn = form.querySelector('.order-show-btn');
+            if (btn?.disabled) {
+                e.preventDefault();
+                return;
+            }
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Traitement...';
+            }
+        });
+    });
+    </script>
 {% endblock %}

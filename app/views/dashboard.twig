@@ -7,6 +7,12 @@
 
 <h1>Dashboard</h1>
 
+{% for flash in flash_messages %}
+    <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
+        {{ flash.message }}
+    </div>
+{% endfor %}
+
 <p>
     Bienvenue,
     <strong>{{ username }}</strong> !

@@ -3,16 +3,21 @@
 namespace App\Controller;
 
 use App\Service\AuthService;
-use Flight;
+use App\Service\Csrf;
+use App\Service\Flash;
+use App\Service\ValidationException;
 use Exception;
+use Flight;
 
 class AuthController
 {
     private AuthService $authService;
+    private Flash $flash;
 
-    public function __construct()
+    public function __construct(Flash $flash)
     {
-        $this->authService = new AuthService(Flight::db());
+        $this->flash = $flash;
+        $this->authService = new AuthService(Flight::db(), $this->flash);
     }
 
     /**
@@ -26,9 +31,7 @@ class AuthController
         }
 
         Flight::render('auth/login.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
-            'error' => null,
-            'old' => []
+            'csrf_token' => Csrf::token(),
         ]);
     }
 
@@ -37,15 +40,21 @@ class AuthController
      */
     public function authenticate()
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->renderLogin(
-                'Votre session a expiré. Veuillez réessayer.',
-                ['identifier' => $_POST['identifier'] ?? '']
+        $identifier = $_POST['identifier'] ?? '';
+
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error(
+                'Votre session a expiré. Veuillez réessayer.'
             );
+
+            $this->flash->setOld([
+                'identifier' => $identifier,
+            ]);
+
+            Flight::redirect('/login');
             return;
         }
 
-        $identifier = $_POST['identifier'] ?? '';
         $password = $_POST['password'] ?? '';
 
         try {
@@ -66,10 +75,11 @@ class AuthController
             Flight::redirect('/dashboard');
             return;
         } catch (Exception $e) {
-            $this->renderLogin(
-                $e->getMessage(),
-                ['identifier' => $identifier]
-            );
+            $this->flash->setOld([
+                'identifier' => $identifier,
+            ]);
+
+            Flight::redirect('/login');
             return;
         }
     }
@@ -85,9 +95,7 @@ class AuthController
         }
 
         Flight::render('auth/register.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
-            'error' => null,
-            'old' => []
+            'csrf_token' => Csrf::token(),
         ]);
     }
 
@@ -96,25 +104,27 @@ class AuthController
      */
     public function store()
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->renderRegister(
-                'Votre session a expiré. Veuillez réessayer.',
-                $this->getRegisterOldValues()
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error(
+                'Votre session a expiré. Veuillez réessayer.'
             );
+
+            $this->flash->setOld($this->getRegisterOldValues());
+
+            Flight::redirect('/register');
             return;
         }
 
         try {
             $this->authService->register($_POST);
 
-            // Redirection après inscription réussie.
             Flight::redirect('/login');
             return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/register');
+            return;
         } catch (Exception $e) {
-            $this->renderRegister(
-                $e->getMessage(),
-                $this->getRegisterOldValues()
-            );
+            Flight::redirect('/register');
             return;
         }
     }
@@ -129,73 +139,22 @@ class AuthController
         $session->clear();
         $session->regenerate(true);
 
+        $this->flash->success('Vous avez été déconnecté.');
+
         Flight::redirect('/login');
         return;
     }
 
     /**
-     * Affiche la vue de connexion avec une erreur.
+     * Récupère les anciennes valeurs du formulaire d'inscription.
      */
-    private function renderLogin($error, $old = [])
-    {
-        Flight::render('auth/login.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
-            'error' => $error,
-            'old' => $old
-        ]);
-    }
-
-    /**
-     * Affiche la vue d'inscription avec une erreur.
-     */
-    private function renderRegister($error, $old = [])
-    {
-        Flight::render('auth/register.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
-            'error' => $error,
-            'old' => $old
-        ]);
-    }
-
-    /**
-     * Récupère les valeurs du formulaire d'inscription.
-     */
-    private function getRegisterOldValues()
+    private function getRegisterOldValues(): array
     {
         return [
             'first_name' => $_POST['first_name'] ?? '',
             'last_name' => $_POST['last_name'] ?? '',
             'username' => $_POST['username'] ?? '',
-            'email' => $_POST['email'] ?? ''
+            'email' => $_POST['email'] ?? '',
         ];
-    }
-
-    /**
-     * Génère un token CSRF.
-     */
-    private function generateCsrfToken()
-    {
-        $session = Flight::session();
-
-        $token = $session->get('csrf_token');
-
-        if (!$token) {
-            $token = bin2hex(random_bytes(32));
-            $session->set('csrf_token', $token);
-        }
-
-        return $token;
-    }
-
-    /**
-     * Vérifie le token CSRF.
-     */
-    private function verifyCsrfToken($token)
-    {
-        $sessionToken = Flight::session()->get('csrf_token');
-
-        return is_string($token)
-            && is_string($sessionToken)
-            && hash_equals($sessionToken, $token);
     }
 }

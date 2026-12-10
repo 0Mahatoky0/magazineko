@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Model\Category;
 use InvalidArgumentException;
+use PDO;
 use PDOException;
 
 class CategoryService
@@ -15,10 +16,14 @@ class CategoryService
     ];
 
     private Category $categoryModel;
+    private ?PDO $db;
+    private ?Flash $flash;
 
-    public function __construct(Category $categoryModel)
+    public function __construct(Category $categoryModel, ?PDO $db = null, ?Flash $flash = null)
     {
         $this->categoryModel = $categoryModel;
+        $this->db = $db;
+        $this->flash = $flash;
     }
 
     public function getAllCategories(
@@ -48,40 +53,71 @@ class CategoryService
         return $this->categoryModel->findById($id);
     }
 
+    /**
+     * @throws ValidationException
+     * @throws InvalidArgumentException
+     */
     public function createCategory(array $data): int
     {
-        $data = $this->validate($data);
+        $cleanData = $this->validate($data);
 
         try {
-            return $this->categoryModel->create($data);
+            $id = $this->categoryModel->create($cleanData);
+            $this->flash?->success('Catégorie ajoutée avec succès.');
+
+            return $id;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'UNIQUE constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Cette catégorie existe déjà.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Cette catégorie existe déjà.';
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
         }
     }
 
+    /**
+     * @throws ValidationException
+     * @throws InvalidArgumentException
+     */
     public function updateCategory(int $id, array $data): bool
     {
         if (!$this->categoryModel->findById($id)) {
-            throw new InvalidArgumentException(
-                'Catégorie introuvable.'
-            );
+            $message = 'Catégorie introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        $data = $this->validate($data);
+        $cleanData = $this->validate($data, $id);
 
         try {
-            return $this->categoryModel->update($id, $data);
+            $updated = $this->categoryModel->update($id, $cleanData);
+            if ($updated) {
+                $this->flash?->success('Catégorie mise à jour avec succès.');
+            }
+
+            return $updated;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'UNIQUE constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Une autre catégorie possède déjà ce nom.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Une autre catégorie possède déjà ce nom.';
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
@@ -91,38 +127,63 @@ class CategoryService
     public function deleteCategory(int $id): bool
     {
         if (!$this->categoryModel->findById($id)) {
-            throw new InvalidArgumentException(
-                'Catégorie introuvable.'
-            );
+            $message = 'Catégorie introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         try {
-            return $this->categoryModel->delete($id);
+            $deleted = $this->categoryModel->delete($id);
+            if ($deleted) {
+                $this->flash?->success('Catégorie supprimée avec succès.');
+            }
+
+            return $deleted;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'FOREIGN KEY constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Impossible de supprimer cette catégorie : elle contient des produits.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'FOREIGN KEY constraint failed') !== false
+                || stripos($message, 'Cannot delete or update a parent row') !== false
+            ) {
+                $friendly = 'Impossible de supprimer cette catégorie : elle contient des produits.';
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
         }
     }
 
-    private function validate(array $data): array
+    /**
+     * @throws ValidationException
+     */
+    private function validate(array $data, ?int $ignoreId = null): array
     {
-        $name = trim($data['name'] ?? '');
-        $description = trim($data['description'] ?? '');
+        $validator = (new Validator($data, $this->db))
+            ->required('name', 'Le nom de la catégorie')
+            ->min('name', 2, 'Le nom de la catégorie')
+            ->max('name', 100, 'Le nom de la catégorie')
+            ->max('description', 500, 'La description');
 
-        if ($name === '') {
-            throw new InvalidArgumentException(
-                'Le nom de la catégorie est obligatoire.'
-            );
+        if ($this->db !== null) {
+            $validator->unique('category', 'name', 'name', 'Ce nom de catégorie', $ignoreId);
+        }
+
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld($data);
+            $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
+
+            throw new ValidationException($errors);
         }
 
         return [
-            'name' => $name,
-            'description' => $description
+            'name' => trim((string) $data['name']),
+            'description' => trim((string) ($data['description'] ?? '')),
         ];
     }
 }

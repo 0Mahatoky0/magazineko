@@ -12,8 +12,14 @@
         <a href="/categories/create">Ajouter une catégorie</a>
     </p>
 
-    {% if error %}
-        <p role="alert">{{ error|e }}</p>
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
+    {% if error|default(null) %}
+        <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
     {% endif %}
 
     {% if categories is empty %}
@@ -49,13 +55,14 @@
                                 method="POST"
                                 style="display:inline"
                                 data-confirm="Supprimer cette catégorie ?"
+                                class="delete-category-form"
                             >
                                 <input
                                     type="hidden"
                                     name="csrf_token"
                                     value="{{ csrf_token|e('html_attr') }}"
                                 >
-                                <button type="submit">
+                                <button type="submit" class="delete-category-btn">
                                     Supprimer
                                 </button>
                             </form>
@@ -65,5 +72,26 @@
             </tbody>
         </table>
     {% endif %}
+
+    <script>
+    document.querySelectorAll('.delete-category-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            const btn = form.querySelector('.delete-category-btn');
+            if (btn?.disabled) {
+                e.preventDefault();
+                return;
+            }
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Suppression...';
+            }
+        });
+    });
+    </script>
 
 {% endblock %}

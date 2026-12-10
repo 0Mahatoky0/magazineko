@@ -2,9 +2,12 @@
 
 namespace App\Controller;
 
-use App\Model\Product;
 use App\Model\Category;
+use App\Model\Product;
+use App\Service\Csrf;
+use App\Service\Flash;
 use App\Service\ProductService;
+use App\Service\ValidationException;
 use Flight;
 use InvalidArgumentException;
 use PDOException;
@@ -13,9 +16,11 @@ class ProductController
 {
     private ProductService $productService;
     private Category $categoryModel;
+    private Flash $flash;
 
-    public function __construct()
+    public function __construct(Flash $flash)
     {
+        $this->flash = $flash;
         $db = Flight::db();
 
         $productModel = new Product($db);
@@ -23,7 +28,9 @@ class ProductController
 
         $this->productService = new ProductService(
             $productModel,
-            $this->categoryModel
+            $this->categoryModel,
+            $db,
+            $this->flash
         );
     }
 
@@ -45,7 +52,7 @@ class ProductController
             'products' => $this->productService->getAllProducts($orderBy, $direction),
             'order_by' => $orderBy,
             'order_direction' => $direction,
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
             'error' => null
         ]);
     }
@@ -54,16 +61,22 @@ class ProductController
     {
         Flight::render('products/create.twig', [
             'categories' => $this->categoryModel->findAll(),
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
             'errors' => [],
-            'old' => []
+            'old' => [],
         ]);
     }
 
     public function store()
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getProductOldValues());
+
+            Flight::redirect('/products/create');
             return;
         }
 
@@ -73,15 +86,19 @@ class ProductController
             $this->productService->createProduct($_POST, $userId);
 
             Flight::redirect('/products');
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/products/create');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::render('products/create.twig', [
-                'categories' => $this->categoryModel->findAll(),
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()],
-                'old' => $_POST
-            ]);
+            Flight::redirect('/products/create');
+            return;
         } catch (PDOException $e) {
-            Flight::halt(500, 'Erreur lors de la création du produit.');
+            $this->flash->setOld($this->getProductOldValues());
+            $this->flash->error('Erreur lors de la création du produit.');
+
+            Flight::redirect('/products/create');
+            return;
         }
     }
 
@@ -96,7 +113,8 @@ class ProductController
 
         Flight::render('products/show.twig', [
             'product' => $product,
-            'csrf_token' => $this->generateCsrfToken()
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
         ]);
     }
 
@@ -112,15 +130,21 @@ class ProductController
         Flight::render('products/edit.twig', [
             'product' => $product,
             'categories' => $this->categoryModel->findAll(),
-            'csrf_token' => $this->generateCsrfToken(),
-            'errors' => []
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
+            'errors' => [],
         ]);
     }
 
     public function update($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getProductOldValues());
+
+            Flight::redirect('/products/' . (int) $id . '/edit');
             return;
         }
 
@@ -128,96 +152,88 @@ class ProductController
             $this->productService->updateProduct((int) $id, $_POST);
 
             Flight::redirect('/products');
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/products/' . (int) $id . '/edit');
+            return;
         } catch (InvalidArgumentException $e) {
-            $product = $this->productService->getProductById((int) $id);
-
-            if (!$product) {
-                Flight::halt(404, 'Produit introuvable.');
-                return;
-            }
-
-            foreach ([
-                'category_id',
-                'sku',
-                'name',
-                'description',
-                'purchase_price',
-                'selling_price',
-                'stock_alert_threshold'
-            ] as $field) {
-                if (isset($_POST[$field])) {
-                    $product[$field] = $_POST[$field];
-                }
-            }
-
-            Flight::render('products/edit.twig', [
-                'product' => $product,
-                'categories' => $this->categoryModel->findAll(),
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()]
-            ]);
+            Flight::redirect('/products/' . (int) $id . '/edit');
+            return;
         } catch (PDOException $e) {
-            Flight::halt(500, 'Erreur lors de la modification du produit.');
+            $this->flash->setOld($this->getProductOldValues());
+            $this->flash->error('Erreur lors de la modification du produit.');
+
+            Flight::redirect('/products/' . (int) $id . '/edit');
+            return;
         }
     }
 
     public function changeStatus($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+
+            Flight::redirect('/products');
             return;
         }
 
         try {
             $this->productService->changeStatus((int) $id);
+
             Flight::redirect('/products');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::halt(404, $e->getMessage());
+            Flight::redirect('/products');
+            return;
         }
     }
 
     public function delete($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? '')) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+
+            Flight::redirect('/products');
             return;
         }
 
         try {
             $this->productService->deleteProduct((int) $id);
+
             Flight::redirect('/products');
+            return;
         } catch (InvalidArgumentException $e) {
+            $orderBy = 'name';
+            $direction = 'ASC';
             Flight::render('products/index.twig', [
-                'products' => $this->productService->getAllProducts(),
-                'order_by' => 'name',
-                'order_direction' => 'ASC',
-                'csrf_token' => $this->generateCsrfToken(),
+                'products' => $this->productService->getAllProducts($orderBy, $direction),
+                'order_by' => $orderBy,
+                'order_direction' => $direction,
+                'csrf_token' => Csrf::token(),
                 'error' => $e->getMessage()
             ]);
         } catch (PDOException $e) {
-            Flight::halt(500, 'Erreur lors de la suppression du produit.');
+            $this->flash->error('Erreur lors de la suppression du produit.');
+
+            Flight::redirect('/products');
+            return;
         }
     }
 
-    private function generateCsrfToken(): string
+    /**
+     * @return array<string, string>
+     */
+    private function getProductOldValues(): array
     {
-        $session = Flight::session();
-        $token = $session->get('csrf_token');
-
-        if (!$token) {
-            $token = bin2hex(random_bytes(32));
-            $session->set('csrf_token', $token);
-        }
-
-        return $token;
-    }
-
-    private function verifyCsrfToken(string $token): bool
-    {
-        $sessionToken = Flight::session()->get('csrf_token');
-
-        return $sessionToken !== null
-            && $token !== ''
-            && hash_equals($sessionToken, $token);
+        return [
+            'category_id' => $_POST['category_id'] ?? '',
+            'sku' => $_POST['sku'] ?? '',
+            'name' => $_POST['name'] ?? '',
+            'description' => $_POST['description'] ?? '',
+            'purchase_price' => $_POST['purchase_price'] ?? '',
+            'selling_price' => $_POST['selling_price'] ?? '',
+            'stock_alert_threshold' => $_POST['stock_alert_threshold'] ?? '',
+            'initial_stock' => $_POST['initial_stock'] ?? '',
+        ];
     }
 }

@@ -1,4 +1,3 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Modifier le produit - Magazineko{% endblock %}
@@ -8,29 +7,46 @@
 
     <a href="/products">Retour aux produits</a>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     {% if errors is not empty %}
-        <ul style="color: red;">
+        <ul style="color: #dc2626;">
             {% for error in errors %}
-                <li>{{ error }}</li>
+                <li>{{ error|e }}</li>
             {% endfor %}
         </ul>
     {% endif %}
 
-    <form method="POST" action="/products/{{ product.id }}/update">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <form method="POST" action="/products/{{ product.id|e('html_attr') }}/update" id="productEditForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
 
         <div>
             <label for="category_id">Catégorie</label>
-            <select name="category_id" id="category_id" required>
+            <select
+                name="category_id"
+                id="category_id"
+                class="{{ flash_errors.category_id is defined ? 'input-error' : '' }}"
+                required
+            >
+                {% set selectedCategoryId = flash_old.category_id|default(product.category_id) %}
                 {% for category in categories %}
                     <option
-                        value="{{ category.id }}"
-                        {% if product.category_id == category.id %}selected{% endif %}
+                        value="{{ category.id|e('html_attr') }}"
+                        {% if selectedCategoryId == category.id %}selected{% endif %}
                     >
-                        {{ category.name }}
+                        {{ category.name|e }}
                     </option>
                 {% endfor %}
             </select>
+            {% if flash_errors.category_id is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.category_id %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -39,9 +55,15 @@
                 type="text"
                 id="sku"
                 name="sku"
-                value="{{ product.sku }}"
+                value="{{ flash_old.sku|default(product.sku)|e('html_attr') }}"
+                class="{{ flash_errors.sku is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.sku is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.sku %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -50,14 +72,29 @@
                 type="text"
                 id="name"
                 name="name"
-                value="{{ product.name }}"
+                value="{{ flash_old.name|default(product.name)|e('html_attr') }}"
+                class="{{ flash_errors.name is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.name is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.name %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
             <label for="description">Description</label>
-            <textarea id="description" name="description">{{ product.description ?? '' }}</textarea>
+            <textarea
+                id="description"
+                name="description"
+                class="{{ flash_errors.description is defined ? 'input-error' : '' }}"
+            >{{ flash_old.description|default(product.description ?? '')|e }}</textarea>
+            {% if flash_errors.description is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.description %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -68,9 +105,15 @@
                 name="purchase_price"
                 min="0"
                 step="1"
-                value="{{ product.purchase_price }}"
+                value="{{ flash_old.purchase_price|default(product.purchase_price)|e('html_attr') }}"
+                class="{{ flash_errors.purchase_price is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.purchase_price is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.purchase_price %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -81,9 +124,15 @@
                 name="selling_price"
                 min="0"
                 step="1"
-                value="{{ product.selling_price }}"
+                value="{{ flash_old.selling_price|default(product.selling_price)|e('html_attr') }}"
+                class="{{ flash_errors.selling_price is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.selling_price is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.selling_price %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
@@ -94,13 +143,34 @@
                 name="stock_alert_threshold"
                 min="0"
                 step="1"
-                value="{{ product.stock_alert_threshold }}"
+                value="{{ flash_old.stock_alert_threshold|default(product.stock_alert_threshold)|e('html_attr') }}"
+                class="{{ flash_errors.stock_alert_threshold is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.stock_alert_threshold is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.stock_alert_threshold %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
-        <p>Stock actuel : <strong>{{ product.stock_quantity }}</strong></p>
+        <p>Stock actuel : <strong>{{ product.stock_quantity|e }}</strong></p>
 
-        <button type="submit">Enregistrer les modifications</button>
+        <button type="submit" id="productEditBtn">Enregistrer les modifications</button>
     </form>
+
+    <script>
+    document.getElementById('productEditForm')?.addEventListener('submit', function (e) {
+        const btn = document.getElementById('productEditBtn');
+        if (!btn || !this.checkValidity()) {
+            return;
+        }
+        if (btn.disabled) {
+            e.preventDefault();
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Enregistrement...';
+    });
+    </script>
 {% endblock %}

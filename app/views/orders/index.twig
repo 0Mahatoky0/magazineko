@@ -11,6 +11,12 @@
         <a href="/orders/create">Créer une commande</a>
     </p>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     {% if orders is empty %}
         <p>Aucune commande enregistrée.</p>
     {% else %}
@@ -57,13 +63,14 @@
                                     method="POST"
                                     style="display:inline"
                                     data-confirm="Supprimer cette commande et ses lignes ?"
+                                    class="order-action-form"
                                 >
                                     <input
                                         type="hidden"
                                         name="csrf_token"
                                         value="{{ csrf_token|e('html_attr') }}"
                                     >
-                                    <button type="submit">Supprimer</button>
+                                    <button type="submit" class="order-action-btn">Supprimer</button>
                                 </form>
                             {% endif %}
                             {% if is_manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
@@ -72,13 +79,14 @@
                                     method="POST"
                                     style="display:inline"
                                     data-confirm="Annuler cette commande ?"
+                                    class="order-action-form"
                                 >
                                     <input
                                         type="hidden"
                                         name="csrf_token"
                                         value="{{ csrf_token|e('html_attr') }}"
                                     >
-                                    <button type="submit">Annuler</button>
+                                    <button type="submit" class="order-action-btn">Annuler</button>
                                 </form>
                             {% endif %}
                         </td>
@@ -87,4 +95,25 @@
             </tbody>
         </table>
     {% endif %}
+
+    <script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
+    document.querySelectorAll('.order-action-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            const btn = form.querySelector('.order-action-btn');
+            if (btn?.disabled) {
+                e.preventDefault();
+                return;
+            }
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Traitement...';
+            }
+        });
+    });
+    </script>
 {% endblock %}

@@ -8,11 +8,17 @@
 
     <a href="/categories/{{ category.id|e('html_attr') }}">Retour aux détails</a>
 
-    {% for error in errors %}
-        <p role="alert">{{ error|e }}</p>
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
     {% endfor %}
 
-    <form action="/categories/{{ category.id|e('html_attr') }}/update" method="POST">
+    {% for error in errors|default([]) %}
+        <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
+    {% endfor %}
+
+    <form action="/categories/{{ category.id|e('html_attr') }}/update" method="POST" id="categoryEditForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
 
         <div>
@@ -21,17 +27,47 @@
                 type="text"
                 id="name"
                 name="name"
-                value="{{ category.name|e('html_attr') }}"
+                value="{{ flash_old.name|default(category.name)|e('html_attr') }}"
+                class="{{ flash_errors.name is defined ? 'input-error' : '' }}"
                 required
             >
+            {% if flash_errors.name is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.name %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
         <div>
             <label for="description">Description</label>
-            <textarea id="description" name="description">{{ category.description|default('')|e }}</textarea>
+            <textarea
+                id="description"
+                name="description"
+                class="{{ flash_errors.description is defined ? 'input-error' : '' }}"
+            >{{ flash_old.description|default(category.description|default(''))|e }}</textarea>
+            {% if flash_errors.description is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.description %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
         </div>
 
-        <button type="submit">Enregistrer les modifications</button>
+        <button type="submit" id="categoryEditBtn">Enregistrer les modifications</button>
     </form>
+
+    <script>
+    document.getElementById('categoryEditForm')?.addEventListener('submit', function (e) {
+        const btn = document.getElementById('categoryEditBtn');
+        if (!btn || !this.checkValidity()) {
+            return;
+        }
+        if (btn.disabled) {
+            e.preventDefault();
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Enregistrement...';
+    });
+    </script>
 
 {% endblock %}

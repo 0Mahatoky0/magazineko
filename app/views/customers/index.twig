@@ -1,4 +1,3 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Clients - Magazineko{% endblock %}
@@ -12,6 +11,12 @@
         |
         <a href="/customers/create">Ajouter un client</a>
     </p>
+
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
 
     <form action="/customers" method="GET">
         <label for="customer-search">Rechercher un client</label>
@@ -61,28 +66,29 @@
             <tbody>
                 {% for customer in customers %}
                     <tr>
-                        <td>{{ customer.customer_code }}</td>
-                        <td>{{ customer.last_name }}</td>
-                        <td>{{ customer.first_name }}</td>
-                        <td>{{ customer.phone ?: '-' }}</td>
-                        <td>{{ customer.email ?: '-' }}</td>
+                        <td>{{ customer.customer_code|e }}</td>
+                        <td>{{ customer.last_name|e }}</td>
+                        <td>{{ customer.first_name|e }}</td>
+                        <td>{{ customer.phone ?: '-'|e }}</td>
+                        <td>{{ customer.email ?: '-'|e }}</td>
                         <td>
-                            <a href="/customers/{{ customer.id }}">Voir</a>
+                            <a href="/customers/{{ customer.id|e('html_attr') }}">Voir</a>
                             |
-                            <a href="/customers/{{ customer.id }}/edit">Modifier</a>
+                            <a href="/customers/{{ customer.id|e('html_attr') }}/edit">Modifier</a>
 
                             <form
-                                action="/customers/{{ customer.id }}/delete"
+                                action="/customers/{{ customer.id|e('html_attr') }}/delete"
                                 method="POST"
                                 style="display:inline"
                                 data-confirm="Supprimer ce client ?"
+                                class="delete-customer-form"
                             >
                                 <input
                                     type="hidden"
                                     name="csrf_token"
-                                    value="{{ csrf_token }}"
+                                    value="{{ csrf_token|e('html_attr') }}"
                                 >
-                                <button type="submit">
+                                <button type="submit" class="delete-customer-btn">
                                     Supprimer
                                 </button>
                             </form>
@@ -113,5 +119,26 @@
             </nav>
         {% endif %}
     {% endif %}
+
+    <script>
+    document.querySelectorAll('.delete-customer-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            const btn = form.querySelector('.delete-customer-btn');
+            if (btn?.disabled) {
+                e.preventDefault();
+                return;
+            }
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Suppression...';
+            }
+        });
+    });
+    </script>
 
 {% endblock %}

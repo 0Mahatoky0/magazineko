@@ -167,13 +167,16 @@ CREATE TABLE IF NOT EXISTS stock_movement (
 CREATE INDEX IF NOT EXISTS idx_user_role ON user(role_id);
 CREATE INDEX IF NOT EXISTS idx_customer_name ON customer(last_name, first_name);
 CREATE INDEX IF NOT EXISTS idx_product_category ON product(category_id);
-UPDATE sales_order
-SET total_amount = (
+
+CREATE TRIGGER IF NOT EXISTS trg_order_item_after_insert
+AFTER INSERT ON order_item
+BEGIN
+    UPDATE sales_order
+    SET total_amount = (
         SELECT COALESCE(SUM(subtotal), 0)
         FROM order_item
         WHERE order_id = NEW.order_id
     ),
     updated_at = datetime('now')
-WHERE id = NEW.order_id;
+    WHERE id = NEW.order_id;
 END;
-|
