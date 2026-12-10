@@ -87,6 +87,8 @@ class OrderViewsTest extends TestCase
         ];
         $html = $this->twig->render('orders/index.twig', [
             'orders' => [$order],
+            'order_by' => 'created_at',
+            'order_direction' => 'DESC',
             'current_user_id' => 7,
             'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
@@ -149,6 +151,11 @@ class OrderViewsTest extends TestCase
         ]);
 
         self::assertStringContainsString('CMD-000042', $html);
+        self::assertStringContainsString(
+            'order_by=created_at&amp;direction=ASC',
+            $html
+        );
+        self::assertStringContainsString('aria-sort="descending"', $html);
         self::assertStringContainsString('/orders/42/edit', $html);
         self::assertStringContainsString('/orders/42/delete', $html);
         self::assertStringContainsString(

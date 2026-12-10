@@ -47,10 +47,26 @@ class CustomerController
             : 1;
         $perPage = 10;
 
+        $orderByValue = $request->query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue) ? $orderByValue : null;
+        if (!in_array($orderBy, CustomerService::SORTABLE_COLUMNS, true)) {
+            $orderBy = null;
+        }
+
+        $directionValue = $request->query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            ? strtoupper($directionValue)
+            : 'ASC';
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'ASC';
+        }
+
         $pagination = $this->customerService->searchCustomers(
             $search,
             $page,
-            $perPage
+            $perPage,
+            $orderBy,
+            $direction
         );
 
         if ($page > $pagination['last_page'] && $pagination['last_page'] > 0) {
@@ -58,7 +74,9 @@ class CustomerController
             $pagination = $this->customerService->searchCustomers(
                 $search,
                 $page,
-                $perPage
+                $perPage,
+                $orderBy,
+                $direction
             );
         }
 
@@ -66,10 +84,9 @@ class CustomerController
             'customers' => $pagination['data'],
             'pagination' => $pagination,
             'search' => $search,
-            'csrf_token' => Csrf::token(),
-            'flash_messages' => $this->flash->consumeMessages(),
-            'flash_errors' => $this->flash->consumeErrors(),
-            'flash_old' => $this->flash->consumeOld(),
+            'order_by' => $orderBy ?? 'last_name',
+            'order_direction' => $direction,
+            'csrf_token' => Csrf::token()
         ]);
     }
 

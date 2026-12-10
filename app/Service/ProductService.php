@@ -10,6 +10,17 @@ use PDOException;
 
 class ProductService
 {
+    public const SORTABLE_COLUMNS = [
+        'sku',
+        'name',
+        'category_name',
+        'purchase_price',
+        'selling_price',
+        'stock_quantity',
+        'stock_status',
+        'is_active',
+    ];
+
     private Product $productModel;
     private Category $categoryModel;
     private ?PDO $db;
@@ -27,9 +38,18 @@ class ProductService
         $this->flash = $flash;
     }
 
-    public function getAllProducts(): array
+    public function getAllProducts(?string $orderBy = null, string $direction = 'ASC'): array
     {
-        return $this->productModel->findAll();
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'name';
+        }
+
+        $direction = strtoupper($direction);
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'ASC';
+        }
+
+        return $this->productModel->findAll($orderBy, $direction);
     }
 
     public function getActiveProducts(): array

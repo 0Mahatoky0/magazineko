@@ -9,6 +9,14 @@ use PDOException;
 
 class CustomerService
 {
+    public const SORTABLE_COLUMNS = [
+        'customer_code',
+        'last_name',
+        'first_name',
+        'phone',
+        'email',
+    ];
+
     private Customer $customerModel;
     private ListService $listService;
     private ?PDO $db;
@@ -34,8 +42,14 @@ class CustomerService
     public function searchCustomers(
         string $term = '',
         int $page = 1,
-        int $perPage = 10
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $direction = 'ASC'
     ): array {
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'last_name';
+        }
+
         return $this->listService->search(
             'customer',
             [
@@ -49,7 +63,8 @@ class CustomerService
             $term,
             $page,
             $perPage,
-            'last_name'
+            $orderBy,
+            $direction
         );
     }
 

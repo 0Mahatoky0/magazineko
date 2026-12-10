@@ -23,12 +23,24 @@
         <table border="1" cellpadding="8" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Numéro</th>
-                    <th>Client</th>
-                    <th>Statut</th>
-                    <th>Paiement</th>
-                    <th>Total</th>
-                    <th>Créée le</th>
+                    <th aria-sort="{% if order_by == 'order_number' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=order_number&amp;direction={{ order_by == 'order_number' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Numéro{% if order_by == 'order_number' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'customer' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=customer&amp;direction={{ order_by == 'customer' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Client{% if order_by == 'customer' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'status' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=status&amp;direction={{ order_by == 'status' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Statut{% if order_by == 'status' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'payment_status' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=payment_status&amp;direction={{ order_by == 'payment_status' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Paiement{% if order_by == 'payment_status' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'total_amount' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=total_amount&amp;direction={{ order_by == 'total_amount' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Total{% if order_by == 'total_amount' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'created_at' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?order_by=created_at&amp;direction={{ order_by == 'created_at' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Créée le{% if order_by == 'created_at' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
                     <th>Actions</th>
                 </tr>
             </thead>

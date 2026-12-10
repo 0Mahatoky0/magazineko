@@ -36,13 +36,24 @@ class ProductController
 
     public function index()
     {
+        $query = Flight::request()->query;
+        $orderByValue = $query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue)
+            && in_array($orderByValue, ProductService::SORTABLE_COLUMNS, true)
+            ? $orderByValue
+            : 'name';
+        $directionValue = $query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            && strtoupper($directionValue) === 'DESC'
+            ? 'DESC'
+            : 'ASC';
+
         Flight::render('products/index.twig', [
-            'products' => $this->productService->getAllProducts(),
+            'products' => $this->productService->getAllProducts($orderBy, $direction),
+            'order_by' => $orderBy,
+            'order_direction' => $direction,
             'csrf_token' => Csrf::token(),
-            'flash_messages' => $this->flash->consumeMessages(),
-            'flash_errors' => $this->flash->consumeErrors(),
-            'flash_old' => $this->flash->consumeOld(),
-            'error' => null,
+            'error' => null
         ]);
     }
 
@@ -192,8 +203,15 @@ class ProductController
             Flight::redirect('/products');
             return;
         } catch (InvalidArgumentException $e) {
-            Flight::redirect('/products');
-            return;
+            $orderBy = 'name';
+            $direction = 'ASC';
+            Flight::render('products/index.twig', [
+                'products' => $this->productService->getAllProducts($orderBy, $direction),
+                'order_by' => $orderBy,
+                'order_direction' => $direction,
+                'csrf_token' => Csrf::token(),
+                'error' => $e->getMessage()
+            ]);
         } catch (PDOException $e) {
             $this->flash->error('Erreur lors de la suppression du produit.');
 

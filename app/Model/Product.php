@@ -13,13 +13,28 @@ class Product
         $this->db = $db;
     }
 
-    public function findAll(): array
+    public function findAll(string $orderBy = 'name', string $direction = 'ASC'): array
     {
+        $columns = [
+            'sku' => 'p.sku',
+            'name' => 'p.name',
+            'category_name' => 'c.name',
+            'purchase_price' => 'p.purchase_price',
+            'selling_price' => 'p.selling_price',
+            'stock_quantity' => 'p.stock_quantity',
+            'stock_status' => 'CASE WHEN p.stock_quantity <= p.stock_alert_threshold THEN 0 ELSE 1 END',
+            'is_active' => 'p.is_active',
+        ];
+        $direction = strtoupper($direction);
+        if (!isset($columns[$orderBy]) || !in_array($direction, ['ASC', 'DESC'], true)) {
+            throw new \InvalidArgumentException('Tri des produits invalide.');
+        }
+
         $query = $this->db->query(
             'SELECT p.*, c.name AS category_name
              FROM product p
              INNER JOIN category c ON c.id = p.category_id
-             ORDER BY p.name ASC'
+             ORDER BY ' . $columns[$orderBy] . ' ' . $direction . ', p.id ASC'
         );
 
         return $query->fetchAll(PDO::FETCH_ASSOC);

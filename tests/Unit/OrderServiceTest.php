@@ -212,6 +212,27 @@ class OrderServiceTest extends TestCase
         self::assertNotNull($this->service->getOrderById($firstOrderId, 3));
     }
 
+    public function testOrdersCanBeSortedByTotalAmount(): void
+    {
+        $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '2', 'quantity' => '1'],
+            ],
+        ], 1);
+
+        $orders = $this->service->getAllOrders(1, 'total_amount', 'ASC');
+
+        self::assertSame(3500, (int) $orders[0]['total_amount']);
+        self::assertSame(8000, (int) $orders[1]['total_amount']);
+    }
+
     public function testUserCanChangeTheirOwnOrderStatus(): void
     {
         $orderId = $this->service->createOrder([
