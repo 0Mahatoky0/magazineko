@@ -80,7 +80,7 @@
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 
-…
+Via la fonction `calculateTotal()`. Le total d'une commande est calculé en additionnant le prix unitaire de chaque ligne multiplié par la quantité. Le prix unitaire est copié dans la ligne pour garantir que le total reste constant même si le prix du produit change dans le futur.
 
 **Test réalisé pour vérifier la règle des droits (exemple : un utilisateur ouvre la commande d'un autre) et résultat :**
 
