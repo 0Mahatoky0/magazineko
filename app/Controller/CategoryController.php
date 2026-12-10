@@ -23,10 +23,23 @@ class CategoryController
      */
     public function index()
     {
-        $categories = $this->categoryService->getAllCategories();
+        $query = Flight::request()->query;
+        $orderByValue = $query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue)
+            && in_array($orderByValue, CategoryService::SORTABLE_COLUMNS, true)
+            ? $orderByValue
+            : 'name';
+        $directionValue = $query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            && strtoupper($directionValue) === 'DESC'
+            ? 'DESC'
+            : 'ASC';
+        $categories = $this->categoryService->getAllCategories($orderBy, $direction);
 
         Flight::render('categories/index.twig', [
             'categories' => $categories,
+            'order_by' => $orderBy,
+            'order_direction' => $direction,
             'csrf_token' => $this->generateCsrfToken(),
             'error' => null
         ]);
@@ -157,6 +170,8 @@ class CategoryController
         } catch (InvalidArgumentException $e) {
             Flight::render('categories/index.twig', [
                 'categories' => $this->categoryService->getAllCategories(),
+                'order_by' => 'name',
+                'order_direction' => 'ASC',
                 'csrf_token' => $this->generateCsrfToken(),
                 'error' => $e->getMessage()
             ]);

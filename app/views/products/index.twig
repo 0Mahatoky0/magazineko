@@ -18,14 +18,30 @@
         <table border="1" cellpadding="10" cellspacing="0">
             <thead>
                 <tr>
-                    <th>SKU</th>
-                    <th>Produit</th>
-                    <th>Catégorie</th>
-                    <th>Prix d'achat</th>
-                    <th>Prix de vente</th>
-                    <th>Stock</th>
-                    <th>État du stock</th>
-                    <th>Statut</th>
+                    <th aria-sort="{% if order_by == 'sku' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=sku&amp;direction={{ order_by == 'sku' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">SKU{% if order_by == 'sku' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=name&amp;direction={{ order_by == 'name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Produit{% if order_by == 'name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'category_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=category_name&amp;direction={{ order_by == 'category_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Catégorie{% if order_by == 'category_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'purchase_price' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=purchase_price&amp;direction={{ order_by == 'purchase_price' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Prix d'achat{% if order_by == 'purchase_price' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'selling_price' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=selling_price&amp;direction={{ order_by == 'selling_price' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Prix de vente{% if order_by == 'selling_price' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'stock_quantity' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=stock_quantity&amp;direction={{ order_by == 'stock_quantity' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Stock{% if order_by == 'stock_quantity' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'stock_status' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=stock_status&amp;direction={{ order_by == 'stock_status' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">État du stock{% if order_by == 'stock_status' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'is_active' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/products?order_by=is_active&amp;direction={{ order_by == 'is_active' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Statut{% if order_by == 'is_active' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
                     <th>Actions</th>
                 </tr>
             </thead>

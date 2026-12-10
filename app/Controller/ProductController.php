@@ -29,8 +29,22 @@ class ProductController
 
     public function index()
     {
+        $query = Flight::request()->query;
+        $orderByValue = $query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue)
+            && in_array($orderByValue, ProductService::SORTABLE_COLUMNS, true)
+            ? $orderByValue
+            : 'name';
+        $directionValue = $query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            && strtoupper($directionValue) === 'DESC'
+            ? 'DESC'
+            : 'ASC';
+
         Flight::render('products/index.twig', [
-            'products' => $this->productService->getAllProducts(),
+            'products' => $this->productService->getAllProducts($orderBy, $direction),
+            'order_by' => $orderBy,
+            'order_direction' => $direction,
             'csrf_token' => $this->generateCsrfToken(),
             'error' => null
         ]);
@@ -175,6 +189,8 @@ class ProductController
         } catch (InvalidArgumentException $e) {
             Flight::render('products/index.twig', [
                 'products' => $this->productService->getAllProducts(),
+                'order_by' => 'name',
+                'order_direction' => 'ASC',
                 'csrf_token' => $this->generateCsrfToken(),
                 'error' => $e->getMessage()
             ]);

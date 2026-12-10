@@ -22,9 +22,15 @@
         <table border="1" cellpadding="8" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Nom</th>
-                    <th>Description</th>
-                    <th>Créée le</th>
+                    <th aria-sort="{% if order_by == 'name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/categories?order_by=name&amp;direction={{ order_by == 'name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Nom{% if order_by == 'name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'description' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/categories?order_by=description&amp;direction={{ order_by == 'description' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Description{% if order_by == 'description' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'created_at' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/categories?order_by=created_at&amp;direction={{ order_by == 'created_at' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Créée le{% if order_by == 'created_at' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
                     <th>Actions</th>
                 </tr>
             </thead>

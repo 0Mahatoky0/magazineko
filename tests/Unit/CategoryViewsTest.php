@@ -27,11 +27,18 @@ class CategoryViewsTest extends TestCase
                 'description' => 'Fournitures',
                 'created_at' => '2026-12-08 09:00:00',
             ]],
+            'order_by' => 'name',
+            'order_direction' => 'ASC',
             'csrf_token' => 'test-token',
             'error' => null,
         ]);
 
         $this->assertStringContainsString('/categories/create', $html);
+        $this->assertStringContainsString(
+            'order_by=name&amp;direction=DESC',
+            $html
+        );
+        $this->assertStringContainsString('aria-sort="ascending"', $html);
         $this->assertStringContainsString('/categories/7/edit', $html);
         $this->assertStringContainsString('/categories/7/delete', $html);
         $this->assertStringContainsString(
