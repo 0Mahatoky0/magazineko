@@ -57,8 +57,26 @@ class OrderController
             return;
         }
 
+        $query = $this->app->request()->query;
+        $orderByValue = $query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue)
+            && in_array($orderByValue, OrderService::SORTABLE_COLUMNS, true)
+            ? $orderByValue
+            : 'created_at';
+        $directionValue = $query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            && strtoupper($directionValue) === 'ASC'
+            ? 'ASC'
+            : 'DESC';
+
         $this->app->render('orders/index', [
-            'orders' => $this->orderService->getAllOrders($userId),
+            'orders' => $this->orderService->getAllOrders(
+                $userId,
+                $orderBy,
+                $direction
+            ),
+            'order_by' => $orderBy,
+            'order_direction' => $direction,
             'current_user_id' => $userId,
             'is_manager' => $this->orderService->isManager($userId),
             'statuses' => OrderService::STATUSES,

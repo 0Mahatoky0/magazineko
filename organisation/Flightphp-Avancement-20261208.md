@@ -92,8 +92,8 @@ Via la fonction `calculateTotal()`. Le total d'une commande est calculé en addi
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Tri par colonne sur l'ensemble des données (côté serveur) | [ ] | … | … |
-| Recherche textuelle avec délai de déclenchement | [ ] | … | … |
+| Tri par colonne sur l'ensemble des données (côté serveur) | [x] | 2026-12-10 | ETU004241 |
+| Recherche textuelle avec délai de déclenchement | [] | … | … |
 | Filtres (statut, date, catégorie) | [ ] | … | … |
 | Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [ ] | … | … |
 | Message clair quand aucun résultat ne correspond | [ ] | … | … |

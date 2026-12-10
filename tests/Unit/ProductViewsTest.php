@@ -32,11 +32,18 @@ class ProductViewsTest extends TestCase
                 'stock_alert_threshold' => 2,
                 'is_active' => true,
             ]],
+            'order_by' => 'name',
+            'order_direction' => 'ASC',
             'csrf_token' => 'test-token',
             'error' => null,
         ]);
 
         $this->assertStringContainsString('/products/3/delete', $html);
+        $this->assertStringContainsString(
+            'order_by=name&amp;direction=DESC',
+            $html
+        );
+        $this->assertStringContainsString('aria-sort="ascending"', $html);
         $this->assertStringContainsString('data-confirm="Supprimer ce produit ?"', $html);
     }
 }

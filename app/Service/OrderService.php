@@ -14,6 +14,15 @@ use RuntimeException;
 
 class OrderService
 {
+    public const SORTABLE_COLUMNS = [
+        'order_number',
+        'customer',
+        'status',
+        'payment_status',
+        'total_amount',
+        'created_at',
+    ];
+
     public const STATUSES = [
         'PENDING' => 'En attente',
         'CONFIRMED' => 'Confirmée',
@@ -62,15 +71,31 @@ class OrderService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function getAllOrders(int $userId): array
+    public function getAllOrders(
+        int $userId,
+        ?string $orderBy = null,
+        string $direction = 'DESC'
+    ): array
     {
         if ($userId <= 0) {
             throw new InvalidArgumentException('Utilisateur invalide.');
         }
 
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'created_at';
+        }
+
+        $direction = strtoupper($direction);
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'DESC';
+        }
+
         $ownerId = $this->isManager($userId) ? null : $userId;
         $orders = [];
-        foreach ($this->orderModel->findAllWithDetails($ownerId) as $order) {
+        foreach (
+            $this->orderModel->findAllWithDetails($ownerId, $orderBy, $direction)
+            as $order
+        ) {
             $orders[] = $order->getData();
         }
 

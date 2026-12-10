@@ -35,8 +35,25 @@ class Order extends ActiveRecord
     /**
      * @return array<int, self>
      */
-    public function findAllWithDetails(?int $userId = null): array
+    public function findAllWithDetails(
+        ?int $userId = null,
+        string $orderBy = 'created_at',
+        string $direction = 'DESC'
+    ): array
     {
+        $columns = [
+            'order_number' => 'sales_order.order_number',
+            'customer' => 'customer.last_name',
+            'status' => 'sales_order.status',
+            'payment_status' => 'sales_order.payment_status',
+            'total_amount' => 'sales_order.total_amount',
+            'created_at' => 'sales_order.created_at',
+        ];
+        $direction = strtoupper($direction);
+        if (!isset($columns[$orderBy]) || !in_array($direction, ['ASC', 'DESC'], true)) {
+            throw new \InvalidArgumentException('Tri des commandes invalide.');
+        }
+
         $sql = 'SELECT sales_order.*,
                        customer.customer_code,
                        customer.first_name AS customer_first_name,
@@ -50,7 +67,8 @@ class Order extends ActiveRecord
             $sql .= ' WHERE sales_order.user_id = :user_id';
             $params['user_id'] = $userId;
         }
-        $sql .= ' ORDER BY sales_order.created_at DESC, sales_order.id DESC';
+        $sql .= ' ORDER BY ' . $columns[$orderBy] . ' ' . $direction
+            . ', sales_order.id DESC';
 
         $rows = $this->query($sql, $params);
 

@@ -63,4 +63,67 @@ class CustomerServiceTest extends TestCase
         $this->assertSame(2, $result['last_page']);
         $this->assertSame('Rabe', $result['data'][0]['last_name']);
     }
+
+    public function testSearchCustomersCanSortBySelectedColumnAndDirection(): void
+    {
+        $db = new PDO('sqlite::memory:');
+        $db->exec(
+            'CREATE TABLE customer (
+                id INTEGER PRIMARY KEY,
+                customer_code TEXT NOT NULL,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                phone TEXT,
+                email TEXT,
+                address TEXT
+            )'
+        );
+        $db->exec(
+            "INSERT INTO customer (customer_code, first_name, last_name)
+             VALUES ('CLI-00001', 'Mada', 'Andry'),
+                    ('CLI-00002', 'Jean', 'Zafy'),
+                    ('CLI-00003', 'Lova', 'Rabe')"
+        );
+
+        $service = new CustomerService(
+            new Customer($db),
+            new ListService($db)
+        );
+
+        $result = $service->searchCustomers('', 1, 10, 'first_name', 'DESC');
+
+        $this->assertSame('Mada', $result['data'][0]['first_name']);
+        $this->assertSame('Lova', $result['data'][1]['first_name']);
+        $this->assertSame('Jean', $result['data'][2]['first_name']);
+    }
+
+    public function testSearchCustomersFallsBackForNonSortableColumn(): void
+    {
+        $db = new PDO('sqlite::memory:');
+        $db->exec(
+            'CREATE TABLE customer (
+                id INTEGER PRIMARY KEY,
+                customer_code TEXT NOT NULL,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                phone TEXT,
+                email TEXT,
+                address TEXT
+            )'
+        );
+        $db->exec(
+            "INSERT INTO customer (customer_code, first_name, last_name)
+             VALUES ('CLI-00001', 'Mada', 'Zafy'),
+                    ('CLI-00002', 'Jean', 'Andry')"
+        );
+
+        $service = new CustomerService(
+            new Customer($db),
+            new ListService($db)
+        );
+
+        $result = $service->searchCustomers('', 1, 10, 'id');
+
+        $this->assertSame('Andry', $result['data'][0]['last_name']);
+    }
 }

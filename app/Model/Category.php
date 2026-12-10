@@ -13,10 +13,21 @@ class Category
         $this->db = $db;
     }
 
-    public function findAll(): array
+    public function findAll(string $orderBy = 'name', string $direction = 'ASC'): array
     {
+        $columns = [
+            'name' => 'name',
+            'description' => 'description',
+            'created_at' => 'created_at',
+        ];
+        $direction = strtoupper($direction);
+        if (!isset($columns[$orderBy]) || !in_array($direction, ['ASC', 'DESC'], true)) {
+            throw new \InvalidArgumentException('Tri des catégories invalide.');
+        }
+
         $query = $this->db->query(
-            'SELECT * FROM category ORDER BY name ASC'
+            'SELECT * FROM category ORDER BY ' . $columns[$orderBy]
+            . ' ' . $direction . ', id ASC'
         );
 
         return $query->fetchAll(PDO::FETCH_ASSOC);

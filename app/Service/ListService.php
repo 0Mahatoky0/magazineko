@@ -21,6 +21,7 @@ class ListService
      *
      * @param string[] $searchableColumns
      * @param string|null $orderBy Colonne de tri; la première colonne cherchée par défaut.
+     * @param string $orderDirection Sens de tri: ASC ou DESC.
      * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
      */
     public function search(
@@ -29,7 +30,8 @@ class ListService
         string $term = '',
         int $page = 1,
         int $perPage = 10,
-        ?string $orderBy = null
+        ?string $orderBy = null,
+        string $orderDirection = 'ASC'
     ): array {
         if ($page < 1 || $perPage < 1) {
             throw new InvalidArgumentException(
@@ -56,6 +58,10 @@ class ListService
         $orderBy = $orderBy === null
             ? $columns[0]
             : $this->validateIdentifier($orderBy);
+        $orderDirection = strtoupper($orderDirection);
+        if (!in_array($orderDirection, ['ASC', 'DESC'], true)) {
+            throw new InvalidArgumentException('Sens de tri invalide.');
+        }
 
         $conditions = [];
         $parameters = [];
@@ -83,7 +89,7 @@ class ListService
 
         $query = $this->db->prepare(
             'SELECT * FROM ' . $quotedTable . $where
-            . ' ORDER BY `' . $orderBy . '`'
+            . ' ORDER BY `' . $orderBy . '` ' . $orderDirection
             . ' LIMIT :limit OFFSET :offset'
         );
         foreach ($parameters as $parameter => $value) {

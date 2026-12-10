@@ -8,6 +8,12 @@ use PDOException;
 
 class CategoryService
 {
+    public const SORTABLE_COLUMNS = [
+        'name',
+        'description',
+        'created_at',
+    ];
+
     private Category $categoryModel;
 
     public function __construct(Category $categoryModel)
@@ -15,9 +21,20 @@ class CategoryService
         $this->categoryModel = $categoryModel;
     }
 
-    public function getAllCategories(): array
-    {
-        return $this->categoryModel->findAll();
+    public function getAllCategories(
+        ?string $orderBy = null,
+        string $direction = 'ASC'
+    ): array {
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'name';
+        }
+
+        $direction = strtoupper($direction);
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'ASC';
+        }
+
+        return $this->categoryModel->findAll($orderBy, $direction);
     }
 
     public function getCategoryById(int $id): ?array

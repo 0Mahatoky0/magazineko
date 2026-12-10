@@ -77,6 +77,23 @@ class ListServiceTest extends TestCase
         $this->assertSame('Gamma needle', $result['data'][2]['name']);
     }
 
+    public function testCanOrderResultsInDescendingDirection(): void
+    {
+        $result = $this->service->search(
+            'entries',
+            ['name'],
+            '',
+            1,
+            3,
+            'name',
+            'DESC'
+        );
+
+        $this->assertSame('Gamma needle', $result['data'][0]['name']);
+        $this->assertSame('Beta', $result['data'][1]['name']);
+        $this->assertSame('Alpha', $result['data'][2]['name']);
+    }
+
     public function testRejectsInvalidIdentifiersAndPaginationValues(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -87,5 +104,11 @@ class ListServiceTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->service->search('entries', ['name'], '', 1, 0);
+    }
+
+    public function testRejectsInvalidSortDirection(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->search('entries', ['name'], '', 1, 10, null, 'DESC; DROP');
     }
 }
