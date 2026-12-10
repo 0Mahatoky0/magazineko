@@ -48,7 +48,7 @@ $router->group('', function (Router $router) use ($config) {
     }
 }, [SecurityHeadersMiddleware::class]);
 
-$auth = new AuthController();
+$auth = $app->make(AuthController::class);
 
 $router->group('', function (Router $router) use ($auth) {
 
