@@ -3,8 +3,11 @@
 namespace App\Controller;
 
 use App\Model\Customer;
+use App\Service\Csrf;
 use App\Service\CustomerService;
+use App\Service\Flash;
 use App\Service\ListService;
+use App\Service\ValidationException;
 use Flight;
 use InvalidArgumentException;
 use PDOException;
@@ -12,13 +15,15 @@ use PDOException;
 class CustomerController
 {
     private CustomerService $customerService;
+    private Flash $flash;
 
-    public function __construct()
+    public function __construct(Flash $flash)
     {
+        $this->flash = $flash;
         $db = Flight::db();
         $customerModel = new Customer($db);
         $listService = new ListService($db);
-        $this->customerService = new CustomerService($customerModel, $listService);
+        $this->customerService = new CustomerService($customerModel, $listService, $db, $this->flash);
     }
 
     /**
@@ -27,11 +32,11 @@ class CustomerController
     public function index(): void
     {
         $request = Flight::request();
-        $searchValue = $request->query['search'];
+        $searchValue = $request->query['search'] ?? '';
         $search = is_string($searchValue) ? trim($searchValue) : '';
 
         $requestedPage = filter_var(
-            $request->query['page'],
+            $request->query['page'] ?? 1,
             FILTER_VALIDATE_INT
         );
         $maxPage = intdiv(PHP_INT_MAX, 10) + 1;
@@ -48,7 +53,7 @@ class CustomerController
             $perPage
         );
 
-        if ($page > $pagination['last_page']) {
+        if ($page > $pagination['last_page'] && $pagination['last_page'] > 0) {
             $page = $pagination['last_page'];
             $pagination = $this->customerService->searchCustomers(
                 $search,
@@ -61,7 +66,10 @@ class CustomerController
             'customers' => $pagination['data'],
             'pagination' => $pagination,
             'search' => $search,
-            'csrf_token' => $this->generateCsrfToken()
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
         ]);
     }
 
@@ -71,9 +79,12 @@ class CustomerController
     public function create()
     {
         Flight::render('customers/create.twig', [
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
             'errors' => [],
-            'old' => []
+            'old' => [],
         ]);
     }
 
@@ -82,8 +93,11 @@ class CustomerController
      */
     public function store()
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getCustomerOldValues());
+
+            Flight::redirect('/customers/create');
             return;
         }
 
@@ -91,18 +105,19 @@ class CustomerController
             $this->customerService->createCustomer($_POST);
 
             Flight::redirect('/customers');
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/customers/create');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::render('customers/create.twig', [
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()],
-                'old' => $_POST
-            ]);
+            Flight::redirect('/customers/create');
+            return;
         } catch (PDOException $e) {
-            Flight::render('customers/create.twig', [
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => ['Impossible d’enregistrer ce client.'],
-                'old' => $_POST
-            ]);
+            $this->flash->setOld($this->getCustomerOldValues());
+            $this->flash->error('Impossible d’enregistrer ce client.');
+
+            Flight::redirect('/customers/create');
+            return;
         }
     }
 
@@ -120,7 +135,8 @@ class CustomerController
 
         Flight::render('customers/show.twig', [
             'customer' => $customer,
-            'csrf_token' => $this->generateCsrfToken()
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
         ]);
     }
 
@@ -138,8 +154,11 @@ class CustomerController
 
         Flight::render('customers/edit.twig', [
             'customer' => $customer,
-            'csrf_token' => $this->generateCsrfToken(),
-            'errors' => []
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
+            'errors' => [],
         ]);
     }
 
@@ -148,8 +167,11 @@ class CustomerController
      */
     public function update($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->getCustomerOldValues());
+
+            Flight::redirect('/customers/' . (int) $id . '/edit');
             return;
         }
 
@@ -157,27 +179,19 @@ class CustomerController
             $this->customerService->updateCustomer((int) $id, $_POST);
 
             Flight::redirect('/customers/' . (int) $id);
+            return;
+        } catch (ValidationException $e) {
+            Flight::redirect('/customers/' . (int) $id . '/edit');
+            return;
         } catch (InvalidArgumentException $e) {
-            $customer = $this->customerService->getCustomerById((int) $id);
-
-            if (!$customer) {
-                Flight::halt(404, 'Client introuvable.');
-                return;
-            }
-
-            Flight::render('customers/edit.twig', [
-                'customer' => array_merge($customer, $_POST),
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => [$e->getMessage()]
-            ]);
+            Flight::redirect('/customers/' . (int) $id . '/edit');
+            return;
         } catch (PDOException $e) {
-            $customer = $this->customerService->getCustomerById((int) $id);
+            $this->flash->setOld($this->getCustomerOldValues());
+            $this->flash->error('Impossible de modifier ce client.');
 
-            Flight::render('customers/edit.twig', [
-                'customer' => array_merge($customer ?? [], $_POST),
-                'csrf_token' => $this->generateCsrfToken(),
-                'errors' => ['Impossible de modifier ce client.']
-            ]);
+            Flight::redirect('/customers/' . (int) $id . '/edit');
+            return;
         }
     }
 
@@ -186,49 +200,42 @@ class CustomerController
      */
     public function delete($id)
     {
-        if (!$this->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            Flight::halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+
+            Flight::redirect('/customers');
             return;
         }
 
         try {
             $this->customerService->deleteCustomer((int) $id);
+
             Flight::redirect('/customers');
+            return;
         } catch (InvalidArgumentException $e) {
-            Flight::halt(404, 'Client introuvable.');
+            Flight::redirect('/customers');
+            return;
         } catch (PDOException $e) {
-            Flight::halt(
-                409,
-                'Ce client ne peut pas être supprimé car il est peut-être associé à une commande.'
+            $this->flash->error(
+                'Ce client ne peut pas être supprimé car il est associé à une commande.'
             );
+
+            Flight::redirect('/customers');
+            return;
         }
     }
 
     /**
-     * Génération du jeton CSRF.
+     * @return array<string, string>
      */
-    private function generateCsrfToken(): string
+    private function getCustomerOldValues(): array
     {
-        $session = Flight::session();
-        $token = $session->get('csrf_token');
-
-        if (!$token) {
-            $token = bin2hex(random_bytes(32));
-            $session->set('csrf_token', $token);
-        }
-
-        return $token;
-    }
-
-    /**
-     * Vérification du jeton CSRF.
-     */
-    private function verifyCsrfToken($token): bool
-    {
-        $sessionToken = Flight::session()->get('csrf_token');
-
-        return is_string($token)
-            && is_string($sessionToken)
-            && hash_equals($sessionToken, $token);
+        return [
+            'first_name' => $_POST['first_name'] ?? '',
+            'last_name' => $_POST['last_name'] ?? '',
+            'phone' => $_POST['phone'] ?? '',
+            'email' => $_POST['email'] ?? '',
+            'address' => $_POST['address'] ?? '',
+        ];
     }
 }

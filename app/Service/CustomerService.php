@@ -4,17 +4,26 @@ namespace App\Service;
 
 use App\Model\Customer;
 use InvalidArgumentException;
+use PDO;
 use PDOException;
 
 class CustomerService
 {
     private Customer $customerModel;
     private ListService $listService;
+    private ?PDO $db;
+    private ?Flash $flash;
 
-    public function __construct(Customer $customerModel, ListService $listService)
-    {
+    public function __construct(
+        Customer $customerModel,
+        ListService $listService,
+        ?PDO $db = null,
+        ?Flash $flash = null
+    ) {
         $this->customerModel = $customerModel;
         $this->listService = $listService;
+        $this->db = $db;
+        $this->flash = $flash;
     }
 
     /**
@@ -68,40 +77,85 @@ class CustomerService
 
     /**
      * Crée un nouveau client.
+     *
+     * @throws ValidationException
+     * @throws InvalidArgumentException
      */
     public function createCustomer(array $data): int
     {
-        $data = $this->validateAndNormalize($data);
-
-        $data['customer_code'] = $this->generateCustomerCode();
+        $cleanData = $this->validateAndNormalize($data);
+        $cleanData['customer_code'] = $this->generateCustomerCode();
 
         try {
-            return $this->customerModel->create($data);
+            $id = $this->customerModel->create($cleanData);
+            $this->flash?->success('Client ajouté avec succès.');
+
+            return $id;
         } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Un client avec cet email ou ce code existe déjà.';
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
+            }
+
             throw $e;
         }
     }
 
     /**
      * Modifie un client existant.
+     *
+     * @throws ValidationException
+     * @throws InvalidArgumentException
      */
     public function updateCustomer(int $id, array $data): bool
     {
         if ($id <= 0) {
-            throw new InvalidArgumentException(
-                'Identifiant client invalide.'
-            );
+            $message = 'Identifiant client invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         if (!$this->customerModel->findById($id)) {
-            throw new InvalidArgumentException(
-                'Ce client n’existe pas.'
-            );
+            $message = 'Ce client n’existe pas.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        $data = $this->validateAndNormalize($data);
+        $cleanData = $this->validateAndNormalize($data, $id);
 
-        return $this->customerModel->update($id, $data);
+        try {
+            $updated = $this->customerModel->update($id, $cleanData);
+            if ($updated) {
+                $this->flash?->success('Client mis à jour avec succès.');
+            }
+
+            return $updated;
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Un autre client utilise déjà cet email.';
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
+            }
+
+            throw $e;
+        }
     }
 
     /**
@@ -110,56 +164,81 @@ class CustomerService
     public function deleteCustomer(int $id): bool
     {
         if ($id <= 0) {
-            throw new InvalidArgumentException(
-                'Identifiant client invalide.'
-            );
+            $message = 'Identifiant client invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         if (!$this->customerModel->findById($id)) {
-            throw new InvalidArgumentException(
-                'Ce client n’existe pas.'
-            );
+            $message = 'Ce client n’existe pas.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        return $this->customerModel->delete($id);
+        try {
+            $deleted = $this->customerModel->delete($id);
+            if ($deleted) {
+                $this->flash?->success('Client supprimé avec succès.');
+            }
+
+            return $deleted;
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'FOREIGN KEY constraint failed') !== false
+                || stripos($message, 'Cannot delete or update a parent row') !== false
+            ) {
+                $friendly = 'Ce client ne peut pas être supprimé car il est associé à une commande.';
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
+            }
+
+            throw $e;
+        }
     }
 
     /**
      * Valide et normalise les données du formulaire.
+     *
+     * @throws ValidationException
      */
-    private function validateAndNormalize(array $data): array
+    private function validateAndNormalize(array $data, ?int $ignoreId = null): array
     {
-        $firstName = trim($data['first_name'] ?? '');
-        $lastName = trim($data['last_name'] ?? '');
+        $validator = (new Validator($data, $this->db))
+            ->required('first_name', 'Le prénom')
+            ->min('first_name', 2, 'Le prénom')
+            ->max('first_name', 100, 'Le prénom')
+            ->required('last_name', 'Le nom')
+            ->min('last_name', 2, 'Le nom')
+            ->max('last_name', 100, 'Le nom')
+            ->max('phone', 30, 'Le téléphone')
+            ->max('email', 150, 'L’adresse email')
+            ->email('email', 'L’adresse email')
+            ->max('address', 255, 'L’adresse');
 
-        $phone = trim($data['phone'] ?? '');
-        $email = trim($data['email'] ?? '');
-        $address = trim($data['address'] ?? '');
-
-        if ($firstName === '') {
-            throw new InvalidArgumentException(
-                'Le prénom est obligatoire.'
-            );
+        if ($this->db !== null) {
+            $validator->unique('customer', 'email', 'email', 'Cette adresse email', $ignoreId);
         }
 
-        if ($lastName === '') {
-            throw new InvalidArgumentException(
-                'Le nom est obligatoire.'
-            );
-        }
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld($data);
+            $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
 
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new InvalidArgumentException(
-                'Adresse email invalide.'
-            );
+            throw new ValidationException($errors);
         }
 
         return [
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'phone' => $phone,
-            'email' => $email,
-            'address' => $address,
+            'first_name' => trim((string) $data['first_name']),
+            'last_name' => trim((string) $data['last_name']),
+            'phone' => trim((string) ($data['phone'] ?? '')),
+            'email' => trim((string) ($data['email'] ?? '')),
+            'address' => trim((string) ($data['address'] ?? '')),
         ];
     }
 
@@ -173,7 +252,7 @@ class CustomerService
         $lastNumber = 0;
 
         foreach ($customers as $customer) {
-            if (preg_match('/^CLI-(\d+)$/', $customer['customer_code'], $matches)) {
+            if (preg_match('/^CLI-(\d+)$/', (string) ($customer['customer_code'] ?? ''), $matches)) {
                 $number = (int) $matches[1];
 
                 if ($number > $lastNumber) {
