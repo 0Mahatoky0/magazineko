@@ -21,6 +21,8 @@
             name="search"
             value="{{ search|e('html_attr') }}"
         >
+        <input type="hidden" name="order_by" value="{{ order_by|e('html_attr') }}">
+        <input type="hidden" name="direction" value="{{ order_direction|e('html_attr') }}">
         <button type="submit">Rechercher</button>
         {% if search is not empty %}
             <a href="/customers">Effacer</a>
@@ -37,11 +39,21 @@
         <table border="1" cellpadding="8" cellspacing="0">
             <thead>
                 <tr>
-                    <th>Code</th>
-                    <th>Nom</th>
-                    <th>Prénom</th>
-                    <th>Téléphone</th>
-                    <th>Email</th>
+                    <th aria-sort="{% if order_by == 'customer_code' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=customer_code&amp;direction={{ order_by == 'customer_code' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Code{% if order_by == 'customer_code' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'last_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=last_name&amp;direction={{ order_by == 'last_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Nom{% if order_by == 'last_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'first_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=first_name&amp;direction={{ order_by == 'first_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Prénom{% if order_by == 'first_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'phone' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=phone&amp;direction={{ order_by == 'phone' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Téléphone{% if order_by == 'phone' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
+                    <th aria-sort="{% if order_by == 'email' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=email&amp;direction={{ order_by == 'email' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Email{% if order_by == 'email' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    </th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -88,13 +100,13 @@
         {% if pagination.last_page > 1 %}
             <nav aria-label="Pagination des clients">
                 {% if pagination.page > 1 %}
-                    <a href="/customers?page={{ pagination.page - 1 }}&amp;search={{ search|url_encode }}">
+                    <a href="/customers?page={{ pagination.page - 1 }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}">
                         Précédent
                     </a>
                 {% endif %}
 
                 {% if pagination.page < pagination.last_page %}
-                    <a href="/customers?page={{ pagination.page + 1 }}&amp;search={{ search|url_encode }}">
+                    <a href="/customers?page={{ pagination.page + 1 }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}">
                         Suivant
                     </a>
                 {% endif %}

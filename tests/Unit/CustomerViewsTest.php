@@ -36,6 +36,8 @@ class CustomerViewsTest extends TestCase
                 'last_page' => 3,
             ],
             'search' => 'Ada',
+            'order_by' => 'last_name',
+            'order_direction' => 'ASC',
             'csrf_token' => 'test-token',
             'csp_nonce' => 'test-nonce',
         ]);
@@ -44,6 +46,18 @@ class CustomerViewsTest extends TestCase
         $this->assertStringContainsString('value="Ada"', $html);
         $this->assertStringContainsString('page=1&amp;search=Ada', $html);
         $this->assertStringContainsString('page=3&amp;search=Ada', $html);
+        $this->assertStringContainsString(
+            'order_by=customer_code&amp;direction=ASC',
+            $html
+        );
+        $this->assertStringContainsString(
+            'order_by=last_name&amp;direction=ASC',
+            $html
+        );
+        $this->assertStringContainsString(
+            'page=1&amp;search=Ada&amp;order_by=last_name&amp;direction=ASC',
+            $html
+        );
         $this->assertStringContainsString('page 2 sur 3', $html);
         $this->assertStringContainsString(
             'data-confirm="Supprimer ce client ?"',
@@ -77,6 +91,37 @@ class CustomerViewsTest extends TestCase
         );
     }
 
+    public function testIndexTogglesCurrentColumnToAscendingWhenDescending(): void
+    {
+        $html = $this->twig->render('customers/index.twig', [
+            'customers' => [[
+                'id' => 12,
+                'customer_code' => 'CLI-00012',
+                'last_name' => 'Rabe',
+                'first_name' => 'Ada',
+                'phone' => '',
+                'email' => 'ada@example.test',
+            ]],
+            'pagination' => [
+                'total' => 1,
+                'page' => 1,
+                'per_page' => 10,
+                'last_page' => 1,
+            ],
+            'search' => '',
+            'order_by' => 'last_name',
+            'order_direction' => 'DESC',
+            'csrf_token' => 'test-token',
+        ]);
+
+        $this->assertStringContainsString('aria-sort="descending"', $html);
+        $this->assertStringContainsString(
+            'order_by=last_name&amp;direction=ASC',
+            $html
+        );
+        $this->assertStringContainsString('Nom ↓</a>', $html);
+    }
+
     public function testIndexShowsNoSearchResultsMessage(): void
     {
         $search = '<script>alert(1)</script>';
@@ -89,6 +134,8 @@ class CustomerViewsTest extends TestCase
                 'last_page' => 1,
             ],
             'search' => $search,
+            'order_by' => 'last_name',
+            'order_direction' => 'ASC',
             'csrf_token' => 'test-token',
         ]);
 
