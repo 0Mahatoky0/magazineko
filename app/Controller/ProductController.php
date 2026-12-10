@@ -37,6 +37,19 @@ class ProductController
     public function index()
     {
         $query = Flight::request()->query;
+        $searchValue = $query['search'] ?? '';
+        $search = is_string($searchValue) ? trim($searchValue) : '';
+        $requestedPage = filter_var(
+            $query['page'] ?? 1,
+            FILTER_VALIDATE_INT
+        );
+        $maxPage = intdiv(PHP_INT_MAX, 10) + 1;
+        $page = $requestedPage !== false
+            && $requestedPage > 0
+            && $requestedPage <= $maxPage
+            ? $requestedPage
+            : 1;
+
         $orderByValue = $query['order_by'] ?? null;
         $orderBy = is_string($orderByValue)
             && in_array($orderByValue, ProductService::SORTABLE_COLUMNS, true)
@@ -47,9 +60,18 @@ class ProductController
             && strtoupper($directionValue) === 'DESC'
             ? 'DESC'
             : 'ASC';
+        $pagination = $this->productService->searchProducts(
+            $search,
+            $page,
+            10,
+            $orderBy,
+            $direction
+        );
 
         Flight::render('products/index.twig', [
-            'products' => $this->productService->getAllProducts($orderBy, $direction),
+            'products' => $pagination['data'],
+            'pagination' => $pagination,
+            'search' => $search,
             'order_by' => $orderBy,
             'order_direction' => $direction,
             'csrf_token' => Csrf::token(),

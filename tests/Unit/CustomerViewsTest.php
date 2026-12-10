@@ -59,6 +59,11 @@ class CustomerViewsTest extends TestCase
             $html
         );
         $this->assertStringContainsString('page 2 sur 3', $html);
+        $this->assertStringContainsString('id="customer-table-body"', $html);
+        $this->assertStringContainsString(
+            'src="js/customer-list.js"',
+            $html
+        );
         $this->assertStringContainsString(
             'data-confirm="Supprimer ce client ?"',
             $html
@@ -119,7 +124,10 @@ class CustomerViewsTest extends TestCase
             'order_by=last_name&amp;direction=ASC',
             $html
         );
-        $this->assertStringContainsString('Nom ↓</a>', $html);
+        $this->assertStringContainsString(
+            'Nom<span data-sort-indicator> ↓</span></a>',
+            $html
+        );
     }
 
     public function testIndexShowsNoSearchResultsMessage(): void
@@ -144,6 +152,8 @@ class CustomerViewsTest extends TestCase
             $html
         );
         $this->assertStringNotContainsString($search, $html);
-        $this->assertStringContainsString('href="/customers">Effacer</a>', $html);
+        $this->assertStringContainsString('id="customer-clear-search"', $html);
+        $this->assertStringContainsString('href="/customers"', $html);
+        $this->assertStringContainsString('id="customer-table-body"', $html);
     }
 }

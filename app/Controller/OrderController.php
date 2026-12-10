@@ -68,6 +68,20 @@ class OrderController
         }
 
         $query = $this->app->request()->query;
+        $searchValue = $query['search'] ?? '';
+        $search = is_string($searchValue) ? trim($searchValue) : '';
+
+        $requestedPage = filter_var(
+            $query['page'] ?? 1,
+            FILTER_VALIDATE_INT
+        );
+        $maxPage = intdiv(PHP_INT_MAX, 10) + 1;
+        $page = $requestedPage !== false
+            && $requestedPage > 0
+            && $requestedPage <= $maxPage
+            ? $requestedPage
+            : 1;
+
         $orderByValue = $query['order_by'] ?? null;
         $orderBy = is_string($orderByValue)
             && in_array($orderByValue, OrderService::SORTABLE_COLUMNS, true)
@@ -79,12 +93,19 @@ class OrderController
             ? 'ASC'
             : 'DESC';
 
+        $pagination = $this->orderService->searchOrders(
+            $userId,
+            $search,
+            $page,
+            10,
+            $orderBy,
+            $direction
+        );
+
         $this->app->render('orders/index', [
-            'orders' => $this->orderService->getAllOrders(
-                $userId,
-                $orderBy,
-                $direction
-            ),
+            'orders' => $pagination['data'],
+            'pagination' => $pagination,
+            'search' => $search,
             'order_by' => $orderBy,
             'order_direction' => $direction,
             'current_user_id' => $userId,

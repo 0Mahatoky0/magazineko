@@ -193,6 +193,35 @@ class OrderServiceTest extends TestCase
         self::assertSame($secondOrderId, (int) $secondUserOrders[0]['id']);
     }
 
+    public function testSearchOrdersReturnsPagesWithinTheUsersAccessScope(): void
+    {
+        $firstOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '1', 'quantity' => '1'],
+            ],
+        ], 1);
+        $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [
+                ['product_id' => '2', 'quantity' => '1'],
+            ],
+        ], 2);
+
+        $userPage = $this->service->searchOrders(1, 'CMD-', 1, 10);
+        self::assertSame(1, $userPage['total']);
+        self::assertSame($firstOrderId, (int) $userPage['data'][0]['id']);
+
+        $managerFirstPage = $this->service->searchOrders(3, 'CMD-', 1, 1);
+        $managerSecondPage = $this->service->searchOrders(3, 'CMD-', 2, 1);
+        self::assertSame(2, $managerFirstPage['total']);
+        self::assertSame(2, $managerFirstPage['last_page']);
+        self::assertSame(1, $managerFirstPage['page']);
+        self::assertSame(2, $managerSecondPage['page']);
+        self::assertCount(1, $managerFirstPage['data']);
+        self::assertCount(1, $managerSecondPage['data']);
+    }
+
     public function testManagerCanSeeAllOrders(): void
     {
         $firstOrderId = $this->service->createOrder([

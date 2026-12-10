@@ -34,6 +34,12 @@ class CategoryViewsTest extends TestCase
         ]);
 
         $this->assertStringContainsString('/categories/create', $html);
+        $this->assertStringContainsString('data-list-route="categories"', $html);
+        $this->assertStringContainsString('data-list-form', $html);
+        $this->assertStringContainsString(
+            'src="/js/category-list.js"',
+            $html
+        );
         $this->assertStringContainsString(
             'order_by=name&amp;direction=DESC',
             $html

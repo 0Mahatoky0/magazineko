@@ -6,6 +6,7 @@ use App\Model\Category;
 use App\Service\CategoryService;
 use App\Service\Csrf;
 use App\Service\Flash;
+use App\Service\ListService;
 use App\Service\ValidationException;
 use Flight;
 use InvalidArgumentException;
@@ -21,12 +22,33 @@ class CategoryController
         $this->flash = $flash;
         $db = Flight::db();
         $categoryModel = new Category($db);
-        $this->categoryService = new CategoryService($categoryModel, $db, $this->flash);
+        $this->categoryService = new CategoryService(
+            $categoryModel,
+            new ListService($db),
+            $db,
+            $this->flash
+        );
     }
 
+    /**
+     * Affiche toutes les catégories.
+     */
     public function index()
     {
         $query = Flight::request()->query;
+        $searchValue = $query['search'] ?? '';
+        $search = is_string($searchValue) ? trim($searchValue) : '';
+        $requestedPage = filter_var(
+            $query['page'] ?? 1,
+            FILTER_VALIDATE_INT
+        );
+        $maxPage = intdiv(PHP_INT_MAX, 10) + 1;
+        $page = $requestedPage !== false
+            && $requestedPage > 0
+            && $requestedPage <= $maxPage
+            ? $requestedPage
+            : 1;
+
         $orderByValue = $query['order_by'] ?? null;
         $orderBy = is_string($orderByValue)
             && in_array($orderByValue, CategoryService::SORTABLE_COLUMNS, true)
@@ -37,10 +59,18 @@ class CategoryController
             && strtoupper($directionValue) === 'DESC'
             ? 'DESC'
             : 'ASC';
-        $categories = $this->categoryService->getAllCategories($orderBy, $direction);
+        $pagination = $this->categoryService->searchCategories(
+            $search,
+            $page,
+            10,
+            $orderBy,
+            $direction
+        );
 
         Flight::render('categories/index.twig', [
-            'categories' => $categories,
+            'categories' => $pagination['data'],
+            'pagination' => $pagination,
+            'search' => $search,
             'order_by' => $orderBy,
             'order_direction' => $direction,
             'csrf_token' => Csrf::token(),
@@ -163,8 +193,17 @@ class CategoryController
         } catch (InvalidArgumentException $e) {
             $orderBy = 'name';
             $direction = 'ASC';
+            $pagination = $this->categoryService->searchCategories(
+                '',
+                1,
+                10,
+                $orderBy,
+                $direction
+            );
             Flight::render('categories/index.twig', [
-                'categories' => $this->categoryService->getAllCategories($orderBy, $direction),
+                'categories' => $pagination['data'],
+                'pagination' => $pagination,
+                'search' => '',
                 'order_by' => $orderBy,
                 'order_direction' => $direction,
                 'csrf_token' => Csrf::token(),

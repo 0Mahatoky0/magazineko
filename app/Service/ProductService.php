@@ -57,6 +57,34 @@ class ProductService
         return $this->productModel->findActive();
     }
 
+    /**
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchProducts(
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $direction = 'ASC'
+    ): array {
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'name';
+        }
+
+        $direction = strtoupper($direction);
+        if (!in_array($direction, ['ASC', 'DESC'], true)) {
+            $direction = 'ASC';
+        }
+
+        return $this->productModel->search(
+            $term,
+            $page,
+            $perPage,
+            $orderBy,
+            $direction
+        );
+    }
+
     public function getProductById(int $id): ?array
     {
         if ($id <= 0) {

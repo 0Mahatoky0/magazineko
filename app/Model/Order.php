@@ -38,7 +38,10 @@ class Order extends ActiveRecord
     public function findAllWithDetails(
         ?int $userId = null,
         string $orderBy = 'created_at',
-        string $direction = 'DESC'
+        string $direction = 'DESC',
+        ?int $limit = null,
+        int $offset = 0,
+        string $term = ''
     ): array
     {
         $columns = [
@@ -62,13 +65,43 @@ class Order extends ActiveRecord
                 FROM sales_order
                 INNER JOIN customer ON customer.id = sales_order.customer_id
                 INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id';
+        $conditions = [];
         $params = [];
         if ($userId !== null) {
-            $sql .= ' WHERE sales_order.user_id = :user_id';
+            $conditions[] = 'sales_order.user_id = :user_id';
             $params['user_id'] = $userId;
+        }
+        if ($term !== '') {
+            $conditions[] = '(
+                sales_order.order_number LIKE :search_order
+                OR customer.customer_code LIKE :search_code
+                OR customer.first_name LIKE :search_first_name
+                OR customer.last_name LIKE :search_last_name
+                OR app_user.username LIKE :search_username
+                OR sales_order.status LIKE :search_status
+                OR sales_order.payment_status LIKE :search_payment_status
+            )';
+            $searchTerm = '%' . $term . '%';
+            $params['search_order'] = $searchTerm;
+            $params['search_code'] = $searchTerm;
+            $params['search_first_name'] = $searchTerm;
+            $params['search_last_name'] = $searchTerm;
+            $params['search_username'] = $searchTerm;
+            $params['search_status'] = $searchTerm;
+            $params['search_payment_status'] = $searchTerm;
+        }
+        if ($conditions !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
         $sql .= ' ORDER BY ' . $columns[$orderBy] . ' ' . $direction
             . ', sales_order.id DESC';
+        if ($limit !== null) {
+            if ($limit < 1 || $offset < 0) {
+                throw new \InvalidArgumentException('Pagination de commandes invalide.');
+            }
+
+            $sql .= ' LIMIT ' . $limit . ' OFFSET ' . $offset;
+        }
 
         $rows = $this->query($sql, $params);
 

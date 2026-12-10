@@ -18,52 +18,109 @@
         </div>
     {% endfor %}
 
-    <form action="/customers" method="GET">
-        <label for="customer-search">Rechercher un client</label>
-        <input
-            id="customer-search"
-            type="search"
-            name="search"
-            value="{{ search|e('html_attr') }}"
-        >
-        <input type="hidden" name="order_by" value="{{ order_by|e('html_attr') }}">
-        <input type="hidden" name="direction" value="{{ order_direction|e('html_attr') }}">
-        <button type="submit">Rechercher</button>
-        {% if search is not empty %}
-            <a href="/customers">Effacer</a>
-        {% endif %}
-    </form>
+    <section
+        id="customer-list"
+        data-base-url="{{ base_url|e('html_attr') }}"
+        data-csrf-token="{{ csrf_token|e('html_attr') }}"
+        data-per-page="{{ pagination.per_page }}"
+    >
+        <form id="customer-search-form" action="/customers" method="GET">
+            <label for="customer-search">Rechercher un client</label>
+            <input
+                id="customer-search"
+                type="search"
+                name="search"
+                value="{{ search|e('html_attr') }}"
+            >
+            <input
+                id="customer-order-by"
+                type="hidden"
+                name="order_by"
+                value="{{ order_by|e('html_attr') }}"
+            >
+            <input
+                id="customer-direction"
+                type="hidden"
+                name="direction"
+                value="{{ order_direction|e('html_attr') }}"
+            >
+            <button id="customer-search-submit" type="submit">Rechercher</button>
+            <a
+                id="customer-clear-search"
+                href="/customers"
+                {% if search is empty %}hidden{% endif %}
+            >Effacer</a>
+        </form>
 
-    {% if customers is empty %}
-        {% if search is not empty %}
-            <p>Aucun client ne correspond à « {{ search|e }} ».</p>
-        {% else %}
-            <p>Aucun client enregistré pour le moment.</p>
-        {% endif %}
-    {% else %}
-        <table border="1" cellpadding="8" cellspacing="0">
+        <p id="customer-list-status" role="status" aria-live="polite"></p>
+
+        <p id="customer-empty-state" {% if customers is not empty %}hidden{% endif %}>
+            {% if search is not empty %}
+                Aucun client ne correspond à « {{ search|e }} ».
+            {% else %}
+                Aucun client enregistré pour le moment.
+            {% endif %}
+        </p>
+
+        <table
+            id="customer-table"
+            border="1"
+            cellpadding="8"
+            cellspacing="0"
+            {% if customers is empty %}hidden{% endif %}
+        >
             <thead>
                 <tr>
-                    <th aria-sort="{% if order_by == 'customer_code' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=customer_code&amp;direction={{ order_by == 'customer_code' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Code{% if order_by == 'customer_code' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    <th
+                        data-sort-header="customer_code"
+                        aria-sort="{% if order_by == 'customer_code' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}"
+                    >
+                        <a
+                            href="/customers?search={{ search|url_encode }}&amp;order_by=customer_code&amp;direction={{ order_by == 'customer_code' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}"
+                            data-sort-column="customer_code"
+                        >Code<span data-sort-indicator>{% if order_by == 'customer_code' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
-                    <th aria-sort="{% if order_by == 'last_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=last_name&amp;direction={{ order_by == 'last_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Nom{% if order_by == 'last_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    <th
+                        data-sort-header="last_name"
+                        aria-sort="{% if order_by == 'last_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}"
+                    >
+                        <a
+                            href="/customers?search={{ search|url_encode }}&amp;order_by=last_name&amp;direction={{ order_by == 'last_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}"
+                            data-sort-column="last_name"
+                        >Nom<span data-sort-indicator>{% if order_by == 'last_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
-                    <th aria-sort="{% if order_by == 'first_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=first_name&amp;direction={{ order_by == 'first_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Prénom{% if order_by == 'first_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    <th
+                        data-sort-header="first_name"
+                        aria-sort="{% if order_by == 'first_name' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}"
+                    >
+                        <a
+                            href="/customers?search={{ search|url_encode }}&amp;order_by=first_name&amp;direction={{ order_by == 'first_name' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}"
+                            data-sort-column="first_name"
+                        >Prénom<span data-sort-indicator>{% if order_by == 'first_name' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
-                    <th aria-sort="{% if order_by == 'phone' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=phone&amp;direction={{ order_by == 'phone' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Téléphone{% if order_by == 'phone' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    <th
+                        data-sort-header="phone"
+                        aria-sort="{% if order_by == 'phone' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}"
+                    >
+                        <a
+                            href="/customers?search={{ search|url_encode }}&amp;order_by=phone&amp;direction={{ order_by == 'phone' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}"
+                            data-sort-column="phone"
+                        >Téléphone<span data-sort-indicator>{% if order_by == 'phone' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
-                    <th aria-sort="{% if order_by == 'email' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/customers?search={{ search|url_encode }}&amp;order_by=email&amp;direction={{ order_by == 'email' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}">Email{% if order_by == 'email' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</a>
+                    <th
+                        data-sort-header="email"
+                        aria-sort="{% if order_by == 'email' %}{{ order_direction == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}"
+                    >
+                        <a
+                            href="/customers?search={{ search|url_encode }}&amp;order_by=email&amp;direction={{ order_by == 'email' and order_direction == 'ASC' ? 'DESC' : 'ASC' }}"
+                            data-sort-column="email"
+                        >Email<span data-sort-indicator>{% if order_by == 'email' %} {{ order_direction == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th>Actions</th>
                 </tr>
             </thead>
 
-            <tbody>
+            <tbody id="customer-table-body">
                 {% for customer in customers %}
                     <tr>
                         <td>{{ customer.customer_code|e }}</td>
@@ -98,47 +155,35 @@
             </tbody>
         </table>
 
-        <p>
+        <p id="customer-pagination-info">
             {{ pagination.total }} client(s) —
             page {{ pagination.page }} sur {{ pagination.last_page }}
         </p>
 
-        {% if pagination.last_page > 1 %}
-            <nav aria-label="Pagination des clients">
-                {% if pagination.page > 1 %}
-                    <a href="/customers?page={{ pagination.page - 1 }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}">
-                        Précédent
-                    </a>
-                {% endif %}
+        <nav
+            id="customer-pagination"
+            aria-label="Pagination des clients"
+            {% if pagination.last_page <= 1 %}hidden{% endif %}
+        >
+            <a
+                id="customer-previous-page"
+                href="/customers?page={{ max(1, pagination.page - 1) }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}"
+                data-customer-page="{{ max(1, pagination.page - 1) }}"
+                {% if pagination.page <= 1 %}hidden{% endif %}
+            >Précédent</a>
+            <a
+                id="customer-next-page"
+                href="/customers?page={{ min(pagination.last_page, pagination.page + 1) }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}"
+                data-customer-page="{{ min(pagination.last_page, pagination.page + 1) }}"
+                {% if pagination.page >= pagination.last_page %}hidden{% endif %}
+            >Suivant</a>
+        </nav>
+    </section>
 
-                {% if pagination.page < pagination.last_page %}
-                    <a href="/customers?page={{ pagination.page + 1 }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|url_encode }}&amp;direction={{ order_direction|url_encode }}">
-                        Suivant
-                    </a>
-                {% endif %}
-            </nav>
-        {% endif %}
-    {% endif %}
-
-    <script>
-    document.querySelectorAll('.delete-customer-form').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            const btn = form.querySelector('.delete-customer-btn');
-            if (btn?.disabled) {
-                e.preventDefault();
-                return;
-            }
-            const confirmMsg = form.getAttribute('data-confirm');
-            if (confirmMsg && !window.confirm(confirmMsg)) {
-                e.preventDefault();
-                return;
-            }
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = 'Suppression...';
-            }
-        });
-    });
-    </script>
+    <script
+        type="module"
+        src="{{ base_url }}js/customer-list.js"
+        nonce="{{ csp_nonce }}"
+    ></script>
 
 {% endblock %}

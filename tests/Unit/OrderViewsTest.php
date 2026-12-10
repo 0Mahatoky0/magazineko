@@ -151,6 +151,12 @@ class OrderViewsTest extends TestCase
         ]);
 
         self::assertStringContainsString('CMD-000042', $html);
+        self::assertStringContainsString('data-list-route="orders"', $html);
+        self::assertStringContainsString('data-list-form', $html);
+        self::assertStringContainsString(
+            'src="/js/order-list.js"',
+            $html
+        );
         self::assertStringContainsString(
             'order_by=created_at&amp;direction=ASC',
             $html
