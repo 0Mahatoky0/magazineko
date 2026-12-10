@@ -1,4 +1,3 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Connexion - Magazineko{% endblock %}
@@ -11,17 +10,12 @@
             <p>Connectez-vous à votre espace de travail.</p>
         </div>
 
-        {% if error is defined and error %}
-            <div class="alert alert-danger">
-                {{ error }}
+        {# Messages Flash #}
+        {% for flash in flash_messages %}
+            <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
+                {{ flash.message }}
             </div>
-        {% endif %}
-
-        {% if success is defined and success %}
-            <div class="alert alert-success">
-                {{ success }}
-            </div>
-        {% endif %}
+        {% endfor %}
 
         <form action="/login" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -32,7 +26,7 @@
                     type="text"
                     id="identifier"
                     name="identifier"
-                    value="{{ old.identifier|default('') }}"
+                    value="{{ flash_old.identifier|default('') }}"
                     placeholder="Votre identifiant"
                     autocomplete="username"
                     required
