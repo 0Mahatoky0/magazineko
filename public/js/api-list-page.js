@@ -1,3 +1,5 @@
+import { attachConfirmActions } from './list-dom.js';
+
 function listPageUrl(baseUrl, route, page, search, orderBy, direction) {
     const base = new URL(baseUrl || '/', document.baseURI);
     const url = new URL(route, base);
@@ -45,6 +47,8 @@ function updateSortHeaders(table, baseUrl, route, search, orderBy, direction) {
 }
 
 export function attachApiListPage(root, { fetchList, renderRows, emptyMessage }) {
+    attachConfirmActions(root);
+
     const form = root.querySelector('[data-list-form]');
     const searchInput = root.querySelector('[data-list-search]');
     const orderByInput = root.querySelector('[data-list-order-by]');

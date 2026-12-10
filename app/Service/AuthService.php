@@ -3,28 +3,52 @@
 namespace App\Service;
 
 use App\Model\User;
-use PDO;
 use Exception;
+use PDO;
+use PDOException;
 
 class AuthService
 {
     private PDO $db;
+    private ?Flash $flash;
 
-    public function __construct(PDO $db)
+    public function __construct(PDO $db, ?Flash $flash = null)
     {
         $this->db = $db;
+        $this->flash = $flash;
     }
 
     /**
      * Authentifie un utilisateur avec son username ou son email.
      */
-    public function login(string $identifier, string $password)
+    /**
+     * Authentifie un utilisateur avec son username ou son email.
+     *
+     * @param string $identifier L'identifiant de l'utilisateur (username ou email).
+     * @param string $password Le mot de passe de l'utilisateur.
+     * @return User L'utilisateur authentifié.
+     * @throws ValidationException
+     * @throws Exception
+     */
+    public function login(string $identifier, string $password): User
     {
-        $identifier = trim($identifier);
+        $validator = (new Validator([
+            'identifier' => $identifier,
+            'password' => $password,
+        ], $this->db))
+            ->required('identifier', 'L’identifiant')
+            ->required('password', 'Le mot de passe');
 
-        if ($identifier === '' || $password === '') {
-            throw new Exception('Veuillez remplir tous les champs.');
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld(['identifier' => $identifier]);
+            $this->flash?->error('Veuillez remplir tous les champs.');
+
+            throw new ValidationException($errors);
         }
+
+        $identifier = trim($identifier);
 
         $query = $this->db->prepare(
             'SELECT *
@@ -36,104 +60,74 @@ class AuthService
 
         $query->execute([
             'username' => $identifier,
-            'email' => $identifier
+            'email' => $identifier,
         ]);
 
         $userData = $query->fetch(PDO::FETCH_ASSOC);
 
         if (!$userData || !password_verify($password, $userData['password_hash'])) {
-            throw new Exception('Identifiant ou mot de passe incorrect.');
+            $message = 'Identifiant ou mot de passe incorrect.';
+            $this->flash?->error($message);
+            throw new Exception($message);
         }
 
         if (!(int) $userData['is_active']) {
-            throw new Exception('Ce compte est désactivé.');
+            $message = 'Ce compte est désactivé.';
+            $this->flash?->error($message);
+            throw new Exception($message);
         }
 
-        // Retourner un objet User pour rester compatible
-        // avec le contrôleur qui utilise $user->id, etc.
         $user = new User($this->db);
 
         foreach ($userData as $key => $value) {
             $user->$key = $value;
         }
 
+        $this->flash?->success('Connexion réussie.');
+
         return $user;
     }
 
     /**
-     * Crée un nouvel utilisateur.
+     * Crée un nouvel utilisateur après validation complète.
+     *
+     * @throws ValidationException
+     * @throws Exception
      */
-    public function register(array $data)
+    public function register(array $data): int
     {
-        $firstName = trim($data['first_name'] ?? '');
-        $lastName = trim($data['last_name'] ?? '');
-        $username = trim($data['username'] ?? '');
-        $email = trim($data['email'] ?? '');
-        $password = $data['password'] ?? '';
-        $confirmation = $data['password_confirmation'] ?? '';
+        $validator = (new Validator($data, $this->db))
+            ->required('first_name', 'Le prénom')
+            ->max('first_name', 100, 'Le prénom')
+            ->required('last_name', 'Le nom')
+            ->max('last_name', 100, 'Le nom')
+            ->required('username', 'Le nom d’utilisateur')
+            ->min('username', 3, 'Le nom d’utilisateur')
+            ->max('username', 50, 'Le nom d’utilisateur')
+            ->unique('user', 'username', 'username', 'Ce nom d’utilisateur')
+            ->required('email', 'L’adresse email')
+            ->email('email', 'L’adresse email')
+            ->max('email', 150, 'L’adresse email')
+            ->unique('user', 'email', 'email', 'Cette adresse email')
+            ->required('password', 'Le mot de passe')
+            ->min('password', 8, 'Le mot de passe')
+            ->required('password_confirmation', 'La confirmation du mot de passe')
+            ->same('password_confirmation', 'password', 'La confirmation du mot de passe');
 
-        // Validation des champs obligatoires.
-        if (
-            $firstName === '' ||
-            $lastName === '' ||
-            $username === '' ||
-            $email === '' ||
-            $password === ''
-        ) {
-            throw new Exception('Tous les champs sont obligatoires.');
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld($data);
+            $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
+
+            throw new ValidationException($errors);
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new Exception('Adresse email invalide.');
-        }
-
-        if (strlen($username) < 3) {
-            throw new Exception(
-                'Le nom d’utilisateur doit contenir au moins 3 caractères.'
-            );
-        }
-
-        if (strlen($password) < 8) {
-            throw new Exception(
-                'Le mot de passe doit contenir au moins 8 caractères.'
-            );
-        }
-
-        if ($password !== $confirmation) {
-            throw new Exception('Les mots de passe ne correspondent pas.');
-        }
-
-        // Vérifier l'unicité du nom d'utilisateur.
-        $usernameQuery = $this->db->prepare(
-            'SELECT 1
-             FROM user
-             WHERE username = :username
-             LIMIT 1'
-        );
-
-        $usernameQuery->execute([
-            'username' => $username
-        ]);
-
-        if ($usernameQuery->fetchColumn() !== false) {
-            throw new Exception('Ce nom d’utilisateur est déjà utilisé.');
-        }
-
-        // Vérifier l'unicité de l'adresse email.
-        $emailQuery = $this->db->prepare(
-            'SELECT 1
-             FROM user
-             WHERE email = :email
-             LIMIT 1'
-        );
-
-        $emailQuery->execute([
-            'email' => $email
-        ]);
-
-        if ($emailQuery->fetchColumn() !== false) {
-            throw new Exception('Cette adresse email est déjà utilisée.');
-        }
+        $firstName = trim((string) $data['first_name']);
+        $lastName = trim((string) $data['last_name']);
+        $username = trim((string) $data['username']);
+        $email = trim((string) $data['email']);
+        $password = (string) $data['password'];
 
         // Récupérer le rôle USER.
         $roleQuery = $this->db->prepare(
@@ -144,26 +138,20 @@ class AuthService
         );
 
         $roleQuery->execute([
-            'name' => 'USER'
+            'name' => 'USER',
         ]);
 
         $roleId = $roleQuery->fetchColumn();
 
         if ($roleId === false) {
-            throw new Exception('Le rôle USER est introuvable.');
+            $message = 'Le rôle USER est introuvable.';
+            $this->flash?->setOld($data);
+            $this->flash?->error($message);
+            throw new Exception($message);
         }
 
         // Création du compte.
-        $passwordHash = password_hash(
-            $password,
-            PASSWORD_DEFAULT
-        );
-
-        if ($passwordHash === false) {
-            throw new Exception(
-                'Impossible de sécuriser le mot de passe.'
-            );
-        }
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
         $now = date('Y-m-d H:i:s');
 
@@ -201,18 +189,25 @@ class AuthService
                 'password_hash' => $passwordHash,
                 'is_active' => 1,
                 'created_at' => $now,
-                'updated_at' => $now
+                'updated_at' => $now,
             ]);
-        } catch (\PDOException $e) {
-            // Gestion des contraintes UNIQUE en cas de requêtes simultanées.
-            if (strpos($e->getMessage(), 'UNIQUE constraint failed') !== false) {
-                throw new Exception(
-                    'Ce nom d’utilisateur ou cette adresse email est déjà utilisé.'
-                );
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendlyError = 'Ce nom d’utilisateur ou cette adresse email est déjà utilisé.';
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendlyError);
+                throw new Exception($friendlyError);
             }
 
             throw $e;
         }
+
+        $this->flash?->success('Compte créé avec succès.');
 
         return (int) $this->db->lastInsertId();
     }

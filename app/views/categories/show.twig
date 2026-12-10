@@ -6,6 +6,12 @@
 
     <h1>Détails de la catégorie</h1>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     <p><strong>Nom :</strong> {{ category.name|e }}</p>
     <p><strong>Description :</strong> {{ category.description|default('-')|e }}</p>
     <p><strong>Créée le :</strong> {{ category.created_at|default('-')|e }}</p>
@@ -18,11 +24,31 @@
         action="/categories/{{ category.id|e('html_attr') }}/delete"
         method="POST"
         data-confirm="Supprimer cette catégorie ?"
+        id="categoryDeleteForm"
     >
         <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
-        <button type="submit">
+        <button type="submit" id="categoryDeleteBtn">
             Supprimer
         </button>
     </form>
+
+    <script>
+    document.getElementById('categoryDeleteForm')?.addEventListener('submit', function (e) {
+        const btn = document.getElementById('categoryDeleteBtn');
+        if (btn?.disabled) {
+            e.preventDefault();
+            return;
+        }
+        const confirmMsg = this.getAttribute('data-confirm');
+        if (confirmMsg && !window.confirm(confirmMsg)) {
+            e.preventDefault();
+            return;
+        }
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Suppression...';
+        }
+    });
+    </script>
 
 {% endblock %}

@@ -1,4 +1,5 @@
 import { fetchCustomers } from './api-lists.js';
+import { attachConfirmActions } from './list-dom.js';
 import {
     renderCustomerPagination,
     renderCustomerRows,
@@ -8,6 +9,8 @@ import {
 const root = document.querySelector('#customer-list');
 
 if (root) {
+    attachConfirmActions(root);
+
     const form = root.querySelector('#customer-search-form');
     const searchInput = root.querySelector('#customer-search');
     const orderByInput = root.querySelector('#customer-order-by');

@@ -1,4 +1,3 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Connexion - Magazineko{% endblock %}
@@ -11,19 +10,14 @@
             <p>Connectez-vous à votre espace de travail.</p>
         </div>
 
-        {% if error is defined and error %}
-            <div class="alert alert-danger">
-                {{ error }}
+        {# Messages Flash #}
+        {% for flash in flash_messages|default([]) %}
+            <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
+                {{ flash.message }}
             </div>
-        {% endif %}
+        {% endfor %}
 
-        {% if success is defined and success %}
-            <div class="alert alert-success">
-                {{ success }}
-            </div>
-        {% endif %}
-
-        <form action="/login" method="POST">
+        <form action="/login" method="POST" id="loginForm">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
             <div class="form-group">
@@ -32,7 +26,7 @@
                     type="text"
                     id="identifier"
                     name="identifier"
-                    value="{{ old.identifier|default('') }}"
+                    value="{{ flash_old.identifier|default('') }}"
                     placeholder="Votre identifiant"
                     autocomplete="username"
                     required
@@ -51,7 +45,7 @@
                 >
             </div>
 
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" id="loginSubmitBtn" class="btn btn-primary">
                 Se connecter
             </button>
         </form>
@@ -64,4 +58,19 @@
         </div>
     </div>
 </div>
+
+<script>
+document.getElementById('loginForm')?.addEventListener('submit', function (e) {
+    const btn = document.getElementById('loginSubmitBtn');
+    if (!btn || !this.checkValidity()) {
+        return;
+    }
+    if (btn.disabled) {
+        e.preventDefault();
+        return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Connexion en cours...';
+});
+</script>
 {% endblock %}

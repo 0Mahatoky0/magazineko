@@ -15,8 +15,14 @@
 
     <a href="/products/create">Ajouter un produit</a>
 
-    {% if error %}
-        <p style="color: red;">{{ error }}</p>
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
+    {% if error|default(null) %}
+        <p style="color: #dc2626;" role="alert">{{ error|e }}</p>
     {% endif %}
 
     <section
@@ -103,36 +109,45 @@
             <tbody data-list-body>
                 {% for product in products %}
                     <tr>
-                        <td>{{ product.sku }}</td>
-                        <td>{{ product.name }}</td>
-                        <td>{{ product.category_name }}</td>
-                        <td>{{ product.purchase_price }} Ar</td>
-                        <td>{{ product.selling_price }} Ar</td>
-                        <td>{{ product.stock_quantity }}</td>
+                        <td>{{ product.sku|e }}</td>
+                        <td>{{ product.name|e }}</td>
+                        <td>{{ product.category_name|e }}</td>
+                        <td>{{ product.purchase_price|e }} Ar</td>
+                        <td>{{ product.selling_price|e }} Ar</td>
+                        <td>{{ product.stock_quantity|e }}</td>
                         <td>
                             {% if product.stock_quantity <= product.stock_alert_threshold %}
-                                <span style="color: red;">Stock faible</span>
+                                <span style="color: #dc2626;">Stock faible</span>
                             {% else %}
                                 <span style="color: green;">Disponible</span>
                             {% endif %}
                         </td>
                         <td>{{ product.is_active ? 'Actif' : 'Inactif' }}</td>
                         <td>
-                            <a href="/products/{{ product.id }}">Détails</a>
+                            <a href="/products/{{ product.id|e('html_attr') }}">Détails</a>
                             |
-                            <a href="/products/{{ product.id }}/edit">Modifier</a>
-                            <form method="POST" action="/products/{{ product.id }}/status" style="display:inline;">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit">{{ product.is_active ? 'Désactiver' : 'Activer' }}</button>
+                            <a href="/products/{{ product.id|e('html_attr') }}/edit">Modifier</a>
+
+                            <form
+                                method="POST"
+                                action="/products/{{ product.id|e('html_attr') }}/status"
+                                style="display:inline;"
+                                class="product-action-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                <button type="submit" class="product-action-btn">
+                                    {{ product.is_active ? 'Désactiver' : 'Activer' }}
+                                </button>
                             </form>
                             <form
                                 method="POST"
-                                action="/products/{{ product.id }}/delete"
+                                action="/products/{{ product.id|e('html_attr') }}/delete"
                                 style="display:inline;"
                                 data-confirm="Supprimer ce produit ?"
+                                class="product-action-form"
                             >
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit">Supprimer</button>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                <button type="submit" class="product-action-btn">Supprimer</button>
                             </form>
                         </td>
                     </tr>

@@ -1,4 +1,3 @@
-
 <?php
 
 /**
@@ -9,20 +8,20 @@
  * @var \App\Utils\Config $config
  */
 
-use App\Controller\DashboardController;
-use App\Controller\CategoryController;
-use App\Controller\ProductController;
-use App\Controller\CustomerController;
-use App\Controller\OrderController;
+use App\Controller\AuthController;
 use App\Controller\Api\CategoryControllerApi;
 use App\Controller\Api\CustomerControllerApi;
 use App\Controller\Api\OrderControllerApi;
 use App\Controller\Api\ProductControllerApi;
-use App\Middleware\RoleMiddleware;
-use App\Controller\AuthController;
+use App\Controller\CategoryController;
+use App\Controller\CustomerController;
+use App\Controller\DashboardController;
 use App\Controller\HomeController;
+use App\Controller\OrderController;
 use App\Controller\PostController;
+use App\Controller\ProductController;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\RoleMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
@@ -62,7 +61,7 @@ $router->group('/api', function (Router $router) {
     AuthMiddleware::class,
 ]);
 
-$auth = new AuthController();
+$auth = $app->make(AuthController::class);
 
 $router->group('', function (Router $router) use ($auth) {
 
@@ -75,18 +74,26 @@ $router->group('', function (Router $router) use ($auth) {
     $router->post('/logout', [$auth, 'logout']);
 }, [SecurityHeadersMiddleware::class]);
 
+
 $router->group('', function (Router $router) {
     $router->get('/dashboard', [
         DashboardController::class,
         'index'
+    ]);
+    $router->get('/dashboard/test-flash', [
+        DashboardController::class,
+        'test'
     ]);
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class
 ]);
 
-$router->group('', function (Router $router) {
-    $router->post('/orders/@id:[0-9]+/cancel', [OrderController::class, 'cancel']);
+
+$orderController = $app->make(OrderController::class);
+
+$router->group('', function (Router $router) use ($orderController) {
+    $router->post('/orders/@id:[0-9]+/cancel', [$orderController, 'cancel']);
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class,
@@ -95,16 +102,16 @@ $router->group('', function (Router $router) {
     }
 ]);
 
-$router->group('', function (Router $router) {
-    $router->get('/orders', [OrderController::class, 'index']);
-    $router->get('/orders/create', [OrderController::class, 'create']);
-    $router->post('/orders', [OrderController::class, 'store']);
+$router->group('', function (Router $router) use ($orderController) {
+    $router->get('/orders', [$orderController, 'index']);
+    $router->get('/orders/create', [$orderController, 'create']);
+    $router->post('/orders', [$orderController, 'store']);
 
-    $router->get('/orders/@id:[0-9]+', [OrderController::class, 'show']);
-    $router->post('/orders/@id:[0-9]+/status', [OrderController::class, 'changeStatus']);
-    $router->get('/orders/@id:[0-9]+/edit', [OrderController::class, 'edit']);
-    $router->post('/orders/@id:[0-9]+/update', [OrderController::class, 'update']);
-    $router->post('/orders/@id:[0-9]+/delete', [OrderController::class, 'delete']);
+    $router->get('/orders/@id:[0-9]+', [$orderController, 'show']);
+    $router->post('/orders/@id:[0-9]+/status', [$orderController, 'changeStatus']);
+    $router->get('/orders/@id:[0-9]+/edit', [$orderController, 'edit']);
+    $router->post('/orders/@id:[0-9]+/update', [$orderController, 'update']);
+    $router->post('/orders/@id:[0-9]+/delete', [$orderController, 'delete']);
 }, [
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class
@@ -121,7 +128,7 @@ $router->group('', function (Router $router) {
 ]);
 
 
-$customerController = new CustomerController();
+$customerController = $app->make(CustomerController::class);
 
 $router->group('', function (Router $router) use ($customerController) {
 
@@ -164,7 +171,7 @@ $router->group('', function (Router $router) use ($customerController) {
     AuthMiddleware::class
 ]);
 
-$categoryController = new CategoryController();
+$categoryController = $app->make(CategoryController::class);
 
 $router->group('', function (Router $router) use ($categoryController) {
     $router->get('/categories', [$categoryController, 'index']);
@@ -180,7 +187,7 @@ $router->group('', function (Router $router) use ($categoryController) {
     AuthMiddleware::class
 ]);
 
-$productController = new ProductController();
+$productController = $app->make(ProductController::class);
 
 $router->group('', function (Router $router) use ($productController) {
     $router->get('/products', [$productController, 'index']);

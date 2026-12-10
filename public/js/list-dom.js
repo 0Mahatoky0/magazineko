@@ -42,3 +42,28 @@ export function createPostForm(action, csrfToken, label, confirmMessage = '') {
 
     return form;
 }
+
+export function attachConfirmActions(root) {
+    root.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) {
+            return;
+        }
+
+        const button = form.querySelector('button[type="submit"]');
+        if (button?.disabled) {
+            event.preventDefault();
+            return;
+        }
+
+        if (!window.confirm(form.dataset.confirm)) {
+            event.preventDefault();
+            return;
+        }
+
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Traitement...';
+        }
+    });
+}

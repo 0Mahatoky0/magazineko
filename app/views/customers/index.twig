@@ -12,6 +12,12 @@
         <a href="/customers/create">Ajouter un client</a>
     </p>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     <section
         id="customer-list"
         data-base-url="{{ base_url|e('html_attr') }}"
@@ -117,28 +123,29 @@
             <tbody id="customer-table-body">
                 {% for customer in customers %}
                     <tr>
-                        <td>{{ customer.customer_code }}</td>
-                        <td>{{ customer.last_name }}</td>
-                        <td>{{ customer.first_name }}</td>
-                        <td>{{ customer.phone ?: '-' }}</td>
-                        <td>{{ customer.email ?: '-' }}</td>
+                        <td>{{ customer.customer_code|e }}</td>
+                        <td>{{ customer.last_name|e }}</td>
+                        <td>{{ customer.first_name|e }}</td>
+                        <td>{{ customer.phone ?: '-'|e }}</td>
+                        <td>{{ customer.email ?: '-'|e }}</td>
                         <td>
-                            <a href="/customers/{{ customer.id }}">Voir</a>
+                            <a href="/customers/{{ customer.id|e('html_attr') }}">Voir</a>
                             |
-                            <a href="/customers/{{ customer.id }}/edit">Modifier</a>
+                            <a href="/customers/{{ customer.id|e('html_attr') }}/edit">Modifier</a>
 
                             <form
-                                action="/customers/{{ customer.id }}/delete"
+                                action="/customers/{{ customer.id|e('html_attr') }}/delete"
                                 method="POST"
                                 style="display:inline"
                                 data-confirm="Supprimer ce client ?"
+                                class="delete-customer-form"
                             >
                                 <input
                                     type="hidden"
                                     name="csrf_token"
-                                    value="{{ csrf_token }}"
+                                    value="{{ csrf_token|e('html_attr') }}"
                                 >
-                                <button type="submit">
+                                <button type="submit" class="delete-customer-btn">
                                     Supprimer
                                 </button>
                             </form>

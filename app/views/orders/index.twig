@@ -23,6 +23,12 @@
         <a href="/orders/create">Créer une commande</a>
     </p>
 
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
     <section
         id="order-list"
         data-list-route="orders"
@@ -121,8 +127,13 @@
                                     method="POST"
                                     style="display:inline"
                                     data-confirm="Supprimer cette commande et ses lignes ?"
+                                    class="order-action-form"
                                 >
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
                                     <button type="submit">Supprimer</button>
                                 </form>
                             {% endif %}
@@ -132,8 +143,13 @@
                                     method="POST"
                                     style="display:inline"
                                     data-confirm="Annuler cette commande ?"
+                                    class="order-action-form"
                                 >
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
                                     <button type="submit">Annuler</button>
                                 </form>
                             {% endif %}

@@ -2,9 +2,10 @@
 
 namespace App\Service;
 
-use App\Model\Product;
 use App\Model\Category;
+use App\Model\Product;
 use InvalidArgumentException;
+use PDO;
 use PDOException;
 
 class ProductService
@@ -22,11 +23,19 @@ class ProductService
 
     private Product $productModel;
     private Category $categoryModel;
+    private ?PDO $db;
+    private ?Flash $flash;
 
-    public function __construct(Product $productModel, Category $categoryModel)
-    {
+    public function __construct(
+        Product $productModel,
+        Category $categoryModel,
+        ?PDO $db = null,
+        ?Flash $flash = null
+    ) {
         $this->productModel = $productModel;
         $this->categoryModel = $categoryModel;
+        $this->db = $db;
+        $this->flash = $flash;
     }
 
     public function getAllProducts(?string $orderBy = null, string $direction = 'ASC'): array
@@ -85,42 +94,80 @@ class ProductService
         return $this->productModel->findById($id);
     }
 
+    /**
+     * @throws ValidationException
+     * @throws InvalidArgumentException
+     */
     public function createProduct(array $data, int $userId): int
     {
         if ($userId <= 0) {
-            throw new InvalidArgumentException('Utilisateur invalide.');
+            $message = 'Utilisateur invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        $data = $this->validate($data);
+        $cleanData = $this->validate($data, true);
 
         try {
-            return $this->productModel->create($data, $userId);
+            $id = $this->productModel->create($cleanData, $userId);
+            $this->flash?->success('Produit ajouté avec succès.');
+
+            return $id;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'UNIQUE constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Ce SKU est déjà utilisé.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Ce SKU est déjà utilisé.';
+                $this->flash?->setErrors(['sku' => [$friendly]]);
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
         }
     }
 
+    /**
+     * @throws ValidationException
+     * @throws InvalidArgumentException
+     */
     public function updateProduct(int $id, array $data): bool
     {
         if (!$this->productModel->findById($id)) {
-            throw new InvalidArgumentException('Produit introuvable.');
+            $message = 'Produit introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        $data = $this->validate($data, false);
+        $cleanData = $this->validate($data, false, $id);
 
         try {
-            return $this->productModel->update($id, $data);
+            $updated = $this->productModel->update($id, $cleanData);
+            if ($updated) {
+                $this->flash?->success('Produit mis à jour avec succès.');
+            }
+
+            return $updated;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'UNIQUE constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Ce SKU est déjà utilisé par un autre produit.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'UNIQUE constraint failed') !== false
+                || stripos($message, 'Duplicate entry') !== false
+            ) {
+                $friendly = 'Ce SKU est déjà utilisé par un autre produit.';
+                $this->flash?->setErrors(['sku' => [$friendly]]);
+                $this->flash?->setOld($data);
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
@@ -132,100 +179,133 @@ class ProductService
         $product = $this->productModel->findById($id);
 
         if (!$product) {
-            throw new InvalidArgumentException('Produit introuvable.');
+            $message = 'Produit introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $newStatus = $product['is_active'] ? 0 : 1;
+        $updated = $this->productModel->updateStatus($id, $newStatus);
 
-        return $this->productModel->updateStatus($id, $newStatus);
+        if ($updated) {
+            $this->flash?->success(
+                $newStatus === 1 ? 'Produit activé.' : 'Produit désactivé.'
+            );
+        }
+
+        return $updated;
     }
 
     public function deleteProduct(int $id): bool
     {
         if (!$this->productModel->findById($id)) {
-            throw new InvalidArgumentException('Produit introuvable.');
+            $message = 'Produit introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         try {
-            return $this->productModel->delete($id);
+            $deleted = $this->productModel->delete($id);
+            if ($deleted) {
+                $this->flash?->success('Produit supprimé avec succès.');
+            }
+
+            return $deleted;
         } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'FOREIGN KEY constraint failed') !== false) {
-                throw new InvalidArgumentException(
-                    'Impossible de supprimer ce produit : il possède un historique de mouvements ou de commandes. Désactive-le plutôt.'
-                );
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'FOREIGN KEY constraint failed') !== false
+                || stripos($message, 'Cannot delete or update a parent row') !== false
+            ) {
+                $friendly = 'Impossible de supprimer ce produit : il possède un historique de mouvements ou de commandes. Désactive-le plutôt.';
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
             }
 
             throw $e;
         }
     }
 
-    private function validate(array $data, bool $creating = true): array
+    /**
+     * @throws ValidationException
+     */
+    private function validate(array $data, bool $creating = true, ?int $ignoreId = null): array
     {
-        $categoryId = filter_var(
-            $data['category_id'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        $normalizedData = $data;
+        $normalizedData['sku'] = strtoupper(trim((string) ($data['sku'] ?? '')));
 
-        $sku = strtoupper(trim($data['sku'] ?? ''));
-        $name = trim($data['name'] ?? '');
-        $description = trim($data['description'] ?? '');
+        $validator = (new Validator($normalizedData, $this->db))
+            ->required('category_id', 'La catégorie')
+            ->numeric('category_id', 'La catégorie')
+            ->minValue('category_id', 1, 'La catégorie')
+            ->required('sku', 'Le SKU')
+            ->min('sku', 2, 'Le SKU')
+            ->max('sku', 50, 'Le SKU')
+            ->required('name', 'Le nom du produit')
+            ->min('name', 2, 'Le nom du produit')
+            ->max('name', 150, 'Le nom du produit')
+            ->max('description', 1000, 'La description')
+            ->required('purchase_price', 'Le prix d’achat')
+            ->numeric('purchase_price', 'Le prix d’achat')
+            ->minValue('purchase_price', 0, 'Le prix d’achat')
+            ->required('selling_price', 'Le prix de vente')
+            ->numeric('selling_price', 'Le prix de vente')
+            ->minValue('selling_price', 0, 'Le prix de vente')
+            ->numeric('stock_alert_threshold', 'Le seuil d’alerte')
+            ->minValue('stock_alert_threshold', 0, 'Le seuil d’alerte');
 
-        $purchasePrice = filter_var(
-            $data['purchase_price'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        if ($creating) {
+            $validator
+                ->numeric('initial_stock', 'Le stock initial')
+                ->minValue('initial_stock', 0, 'Le stock initial');
+        }
 
-        $sellingPrice = filter_var(
-            $data['selling_price'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        if ($this->db !== null) {
+            $validator->unique('product', 'sku', 'sku', 'Ce SKU', $ignoreId);
+        }
 
-        $threshold = filter_var(
-            $data['stock_alert_threshold'] ?? 5,
-            FILTER_VALIDATE_INT
-        );
+        if ($validator->fails()) {
+            $errors = $validator->errors();
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld($data);
+            $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
 
-        $initialStock = $creating
-            ? filter_var($data['initial_stock'] ?? 0, FILTER_VALIDATE_INT)
+            throw new ValidationException($errors);
+        }
+
+        $categoryId = (int) $normalizedData['category_id'];
+        if (!$this->categoryModel->findById($categoryId)) {
+            $errors = ['category_id' => ['Sélectionne une catégorie valide.']];
+            $this->flash?->setErrors($errors);
+            $this->flash?->setOld($data);
+            $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
+
+            throw new ValidationException($errors);
+        }
+
+        $thresholdRaw = $normalizedData['stock_alert_threshold'] ?? 5;
+        $threshold = ($thresholdRaw === '' || $thresholdRaw === null)
+            ? 5
+            : (int) $thresholdRaw;
+
+        $initialStockRaw = $normalizedData['initial_stock'] ?? 0;
+        $initialStock = ($creating && $initialStockRaw !== '' && $initialStockRaw !== null)
+            ? (int) $initialStockRaw
             : 0;
-
-        if (!$categoryId || !$this->categoryModel->findById($categoryId)) {
-            throw new InvalidArgumentException('Sélectionne une catégorie valide.');
-        }
-
-        if ($sku === '') {
-            throw new InvalidArgumentException('Le SKU est obligatoire.');
-        }
-
-        if ($name === '') {
-            throw new InvalidArgumentException('Le nom du produit est obligatoire.');
-        }
-
-        if ($purchasePrice === false || $purchasePrice < 0) {
-            throw new InvalidArgumentException('Le prix d’achat doit être un entier positif ou nul.');
-        }
-
-        if ($sellingPrice === false || $sellingPrice < 0) {
-            throw new InvalidArgumentException('Le prix de vente doit être un entier positif ou nul.');
-        }
-
-        if ($threshold === false || $threshold < 0) {
-            throw new InvalidArgumentException('Le seuil d’alerte doit être positif ou nul.');
-        }
-
-        if ($initialStock === false || $initialStock < 0) {
-            throw new InvalidArgumentException('Le stock initial doit être positif ou nul.');
-        }
 
         return [
             'category_id' => $categoryId,
-            'sku' => $sku,
-            'name' => $name,
-            'description' => $description,
-            'purchase_price' => $purchasePrice,
-            'selling_price' => $sellingPrice,
+            'sku' => $normalizedData['sku'],
+            'name' => trim((string) $normalizedData['name']),
+            'description' => trim((string) ($normalizedData['description'] ?? '')),
+            'purchase_price' => (int) $normalizedData['purchase_price'],
+            'selling_price' => (int) $normalizedData['selling_price'],
             'stock_alert_threshold' => $threshold,
-            'initial_stock' => $initialStock
+            'initial_stock' => $initialStock,
         ];
     }
 }
