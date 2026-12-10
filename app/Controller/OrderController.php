@@ -7,46 +7,56 @@ namespace App\Controller;
 use App\Model\Category;
 use App\Model\Customer;
 use App\Model\Product;
+use App\Service\Csrf;
 use App\Service\CustomerService;
+use App\Service\Flash;
 use App\Service\ListService;
 use App\Service\OrderService;
 use App\Service\ProductService;
+use App\Service\ValidationException;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
+use Flight;
 use InvalidArgumentException;
+use PDO;
 use PDOException;
 
 class OrderController
 {
-    /** @var Engine */
-    private $app;
-
+    private Engine $app;
     private Session $session;
+    private Flash $flash;
     private CustomerService $customerService;
     private ProductService $productService;
     private OrderService $orderService;
 
-    /**
-     * @param Engine $app
-     */
-    public function __construct(Engine $app, SimplePdo $db, Session $session)
+    public function __construct(Engine $app, SimplePdo $db, Session $session, Flash $flash)
     {
         $this->app = $app;
         $this->session = $session;
+        $this->flash = $flash;
+
+        $pdo = $this->resolvePdo($db);
 
         $this->customerService = new CustomerService(
             new Customer($db),
-            new ListService($db)
+            new ListService($db),
+            $pdo,
+            $this->flash
         );
         $this->productService = new ProductService(
             new Product($db),
-            new Category($db)
+            new Category($db),
+            $pdo,
+            $this->flash
         );
         $this->orderService = new OrderService(
             $db,
             $this->customerService,
-            $this->productService
+            $this->productService,
+            $pdo,
+            $this->flash
         );
     }
 
@@ -64,7 +74,10 @@ class OrderController
             'statuses' => OrderService::STATUSES,
             'user_statuses' => OrderService::USER_STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $this->flash->consumeErrors(),
+            'flash_old' => $this->flash->consumeOld(),
         ]);
     }
 
@@ -86,8 +99,10 @@ class OrderController
     public function store(): void
     {
         $data = $this->requestData();
-        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
-            $this->app->halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify(is_string($data['csrf_token'] ?? null) ? $data['csrf_token'] : null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->formValues($data));
+            $this->app->redirect('/orders/create');
             return;
         }
 
@@ -99,10 +114,16 @@ class OrderController
         try {
             $orderId = $this->orderService->createOrder($data, $userId);
             $this->app->redirect('/orders/' . $orderId);
+        } catch (ValidationException $e) {
+            $this->app->redirect('/orders/create');
         } catch (InvalidArgumentException $e) {
-            $this->renderForm('orders/create', $this->formValues($data), [$e->getMessage()]);
+            $this->flash->setOld($this->formValues($data));
+            $this->flash->error($e->getMessage());
+            $this->app->redirect('/orders/create');
         } catch (PDOException $e) {
-            $this->app->halt(500, 'Erreur lors de la création de la commande.');
+            $this->flash->setOld($this->formValues($data));
+            $this->flash->error('Erreur lors de la création de la commande.');
+            $this->app->redirect('/orders/create');
         }
     }
 
@@ -129,7 +150,8 @@ class OrderController
             'statuses' => OrderService::STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
         ]);
     }
 
@@ -139,8 +161,9 @@ class OrderController
     public function changeStatus($id): void
     {
         $data = $this->requestData();
-        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
-            $this->app->halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify(is_string($data['csrf_token'] ?? null) ? $data['csrf_token'] : null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->app->redirect('/orders/' . (int) $id);
             return;
         }
 
@@ -151,7 +174,8 @@ class OrderController
 
         $status = $data['status'] ?? null;
         if (!is_string($status) || !array_key_exists($status, OrderService::USER_STATUSES)) {
-            $this->app->halt(400, 'Sélectionne un statut de commande valide.');
+            $this->flash->error('Sélectionne un statut de commande valide.');
+            $this->app->redirect('/orders/' . (int) $id);
             return;
         }
 
@@ -160,9 +184,10 @@ class OrderController
             $this->orderService->changeStatus($orderId, $userId, $status);
             $this->app->redirect('/orders/' . $orderId);
         } catch (InvalidArgumentException $e) {
-            $this->app->halt(404, $e->getMessage());
+            $this->app->redirect('/orders/' . $orderId);
         } catch (PDOException $e) {
-            $this->app->halt(500, 'Erreur lors de la modification du statut de la commande.');
+            $this->flash->error('Erreur lors de la modification du statut de la commande.');
+            $this->app->redirect('/orders/' . $orderId);
         }
     }
 
@@ -172,8 +197,9 @@ class OrderController
     public function cancel($id): void
     {
         $data = $this->requestData();
-        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
-            $this->app->halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify(is_string($data['csrf_token'] ?? null) ? $data['csrf_token'] : null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->app->redirect('/orders/' . (int) $id);
             return;
         }
 
@@ -182,7 +208,8 @@ class OrderController
             return;
         }
         if (!$this->orderService->isManager($managerId)) {
-            $this->app->halt(403, 'Annulation réservée au gestionnaire.');
+            $this->flash->error('Annulation réservée au gestionnaire.');
+            $this->app->redirect('/orders/' . (int) $id);
             return;
         }
 
@@ -196,9 +223,10 @@ class OrderController
             $this->orderService->cancelOrder($orderId, $managerId);
             $this->app->redirect('/orders/' . $orderId);
         } catch (InvalidArgumentException $e) {
-            $this->app->halt(409, $e->getMessage());
+            $this->app->redirect('/orders/' . $orderId);
         } catch (PDOException $e) {
-            $this->app->halt(500, 'Erreur lors de l’annulation de la commande.');
+            $this->flash->error('Erreur lors de l’annulation de la commande.');
+            $this->app->redirect('/orders/' . $orderId);
         }
     }
 
@@ -228,8 +256,10 @@ class OrderController
     {
         $orderId = (int) $id;
         $data = $this->requestData();
-        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
-            $this->app->halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify(is_string($data['csrf_token'] ?? null) ? $data['csrf_token'] : null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->flash->setOld($this->formValues($data));
+            $this->app->redirect('/orders/' . $orderId . '/edit');
             return;
         }
 
@@ -247,14 +277,16 @@ class OrderController
         try {
             $this->orderService->updateOrder($orderId, $userId, $data);
             $this->app->redirect('/orders/' . $orderId);
+        } catch (ValidationException $e) {
+            $this->app->redirect('/orders/' . $orderId . '/edit');
         } catch (InvalidArgumentException $e) {
-            $this->renderForm(
-                'orders/edit',
-                array_merge($order, $this->formValues($data)),
-                [$e->getMessage()]
-            );
+            $this->flash->setOld($this->formValues($data, $order));
+            $this->flash->error($e->getMessage());
+            $this->app->redirect('/orders/' . $orderId . '/edit');
         } catch (PDOException $e) {
-            $this->app->halt(500, 'Erreur lors de la modification de la commande.');
+            $this->flash->setOld($this->formValues($data, $order));
+            $this->flash->error('Erreur lors de la modification de la commande.');
+            $this->app->redirect('/orders/' . $orderId . '/edit');
         }
     }
 
@@ -264,8 +296,9 @@ class OrderController
     public function delete($id): void
     {
         $data = $this->requestData();
-        if (!$this->verifyCsrfToken($data['csrf_token'] ?? null)) {
-            $this->app->halt(403, 'Jeton CSRF invalide.');
+        if (!Csrf::verify(is_string($data['csrf_token'] ?? null) ? $data['csrf_token'] : null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            $this->app->redirect('/orders');
             return;
         }
 
@@ -278,12 +311,12 @@ class OrderController
             $this->orderService->deleteOrder((int) $id, $userId);
             $this->app->redirect('/orders');
         } catch (InvalidArgumentException $e) {
-            $this->app->halt(404, $e->getMessage());
+            $this->app->redirect('/orders');
         } catch (PDOException $e) {
-            $this->app->halt(
-                409,
+            $this->flash->error(
                 'Cette commande ne peut pas être supprimée car elle possède des mouvements de stock associés.'
             );
+            $this->app->redirect('/orders');
         }
     }
 
@@ -293,14 +326,25 @@ class OrderController
      */
     private function renderForm(string $template, array $order, array $errors): void
     {
+        $flashErrors = $this->flash->consumeErrors();
+        $flashOld = $this->flash->consumeOld();
+
+        $mergedOrder = $order;
+        if ($flashOld !== []) {
+            $mergedOrder = array_merge($order, $this->formValues($flashOld, $order));
+        }
+
         $this->app->render($template, [
-            'order' => $order,
+            'order' => $mergedOrder,
             'customers' => $this->customerService->getAllCustomers(),
             'products' => $this->productService->getAllProducts(),
             'statuses' => OrderService::USER_STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
-            'csrf_token' => $this->generateCsrfToken(),
+            'csrf_token' => Csrf::token(),
+            'flash_messages' => $this->flash->consumeMessages(),
+            'flash_errors' => $flashErrors,
+            'flash_old' => $flashOld,
             'errors' => $errors,
         ]);
     }
@@ -391,27 +435,27 @@ class OrderController
         return $userId;
     }
 
-    private function generateCsrfToken(): string
+    private function resolvePdo(SimplePdo $db): ?PDO
     {
-        $token = $this->session->get('csrf_token');
-        if (!is_string($token) || $token === '') {
-            $token = bin2hex(random_bytes(32));
-            $this->session->set('csrf_token', $token);
+        if ($db instanceof PDO) {
+            return $db;
         }
 
-        return $token;
-    }
+        if (method_exists($db, 'getPdo')) {
+            $native = $db->getPdo();
+            if ($native instanceof PDO) {
+                return $native;
+            }
+        }
 
-    /**
-     * @param mixed $token
-     */
-    private function verifyCsrfToken($token): bool
-    {
-        $sessionToken = $this->session->get('csrf_token');
+        if (method_exists($db, 'pdo')) {
+            $native = $db->pdo();
+            if ($native instanceof PDO) {
+                return $native;
+            }
+        }
 
-        return is_string($token)
-            && is_string($sessionToken)
-            && $token !== ''
-            && hash_equals($sessionToken, $token);
+        $flightDb = Flight::db();
+        return $flightDb instanceof PDO ? $flightDb : null;
     }
 }

@@ -8,12 +8,15 @@ use App\Model\Order;
 use App\Model\OrderItem;
 use App\Model\OrderStatusHistory;
 use App\Model\User;
+use flight\database\SimplePdo;
 use InvalidArgumentException;
 use PDO;
+use PDOException;
 use RuntimeException;
 
 class OrderService
 {
+
     public const STATUSES = [
         'PENDING' => 'En attente',
         'CONFIRMED' => 'Confirmée',
@@ -39,24 +42,30 @@ class OrderService
         'BANK_CARD' => 'Carte bancaire',
     ];
 
-    private PDO $db;
+    private PDO|SimplePdo $db;
+    private ?PDO $pdo;
     private Order $orderModel;
     private OrderItem $orderItemModel;
     private OrderStatusHistory $orderStatusHistoryModel;
     private CustomerService $customerService;
     private ProductService $productService;
+    private ?Flash $flash;
 
     public function __construct(
-        PDO $db,
+        PDO|SimplePdo $db,
         CustomerService $customerService,
-        ProductService $productService
+        ProductService $productService,
+        ?PDO $pdo = null,
+        ?Flash $flash = null
     ) {
         $this->db = $db;
+        $this->pdo = $pdo ?? ($db instanceof PDO ? $db : null);
         $this->orderModel = new Order($db);
         $this->orderItemModel = new OrderItem($db);
         $this->orderStatusHistoryModel = new OrderStatusHistory($db);
         $this->customerService = $customerService;
         $this->productService = $productService;
+        $this->flash = $flash;
     }
 
     /**
@@ -108,26 +117,34 @@ class OrderService
 
     /**
      * @param array<string, mixed> $data
+     * @throws ValidationException
+     * @throws InvalidArgumentException
      */
     public function createOrder(array $data, int $userId): int
     {
         if ($userId <= 0) {
-            throw new InvalidArgumentException('Utilisateur invalide.');
+            $message = 'Utilisateur invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $user = new User($this->db);
         $user->find($userId);
         if (!$user->isHydrated()) {
-            throw new InvalidArgumentException('Utilisateur introuvable.');
+            $message = 'Utilisateur introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $header = $this->validateHeader($data, true);
-        $items = $this->normalizeItems($data['items'] ?? null, []);
-        $total = $this->calculateTotal($items);
+        $items = $this->normalizeItems($data, $data['items'] ?? null, []);
+        $total = $this->calculateTotal($data, $items);
 
         $this->orderModel->reset();
 
-        return (int) $this->orderModel->transaction(function () use (
+        $orderId = (int) $this->orderModel->transaction(function () use (
             $header,
             $items,
             $total,
@@ -143,35 +160,44 @@ class OrderService
                 'total_amount' => $total,
             ])->insert();
 
-            $orderId = (int) $this->orderModel->id;
+            $id = (int) $this->orderModel->id;
             $this->orderModel->updateAttribute(
                 'order_number',
-                sprintf('CMD-%06d', $orderId)
+                sprintf('CMD-%06d', $id)
             );
-            $this->recordStatusHistory($orderId, null, $header['status'], $userId);
-            $this->insertItems($orderId, $items);
+            $this->recordStatusHistory($id, null, $header['status'], $userId);
+            $this->insertItems($id, $items);
 
-            return $orderId;
+            return $id;
         });
+
+        $this->flash?->success('Commande créée avec succès.');
+
+        return $orderId;
     }
 
     /**
      * @param array<string, mixed> $data
+     * @throws ValidationException
+     * @throws InvalidArgumentException
      */
     public function updateOrder(int $id, int $userId, array $data): bool
     {
         $order = $this->findOrderForUser($id, $userId);
         if (!$order) {
-            throw new InvalidArgumentException('Commande introuvable.');
+            $message = 'Commande introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $existingItems = $this->orderItemModel->findForOrder($id);
-        $header = $this->validateHeader($data);
-        $items = $this->normalizeItems($data['items'] ?? null, $existingItems);
-        $total = $this->calculateTotal($items);
+        $header = $this->validateHeader($data, false);
+        $items = $this->normalizeItems($data, $data['items'] ?? null, $existingItems);
+        $total = $this->calculateTotal($data, $items);
         $previousStatus = (string) $order->status;
 
-        return (bool) $order->transaction(function () use (
+        $updated = (bool) $order->transaction(function () use (
             $order,
             $id,
             $userId,
@@ -202,32 +228,69 @@ class OrderService
 
             return true;
         });
+
+        if ($updated) {
+            $this->flash?->success('Commande mise à jour avec succès.');
+        }
+
+        return $updated;
     }
 
     public function deleteOrder(int $id, int $userId): bool
     {
         $order = $this->findOrderForUser($id, $userId);
         if (!$order) {
-            throw new InvalidArgumentException('Commande introuvable.');
+            $message = 'Commande introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        return $order->delete();
+        try {
+            $deleted = $order->delete();
+            if ($deleted) {
+                $this->flash?->success('Commande supprimée avec succès.');
+            }
+
+            return $deleted;
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'FOREIGN KEY constraint failed') !== false
+                || stripos($message, 'Cannot delete or update a parent row') !== false
+            ) {
+                $friendly = 'Cette commande ne peut pas être supprimée car elle possède des mouvements de stock associés.';
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
+            }
+
+            throw $e;
+        }
     }
 
     public function changeStatus(int $id, int $userId, string $status): bool
     {
         if ($status === 'CANCELLED') {
-            throw new InvalidArgumentException(
-                'Seul un gestionnaire peut annuler une commande.'
-            );
+            $message = 'Seul un gestionnaire peut annuler une commande.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
         if (!array_key_exists($status, self::USER_STATUSES)) {
-            throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+            $message = 'Sélectionne un statut de commande valide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $order = $this->findOrderForUser($id, $userId);
         if (!$order) {
-            throw new InvalidArgumentException('Commande introuvable.');
+            $message = 'Commande introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $previousStatus = (string) $order->status;
@@ -235,7 +298,7 @@ class OrderService
             return true;
         }
 
-        return (bool) $order->transaction(function () use (
+        $updated = (bool) $order->transaction(function () use (
             $order,
             $id,
             $userId,
@@ -251,30 +314,46 @@ class OrderService
 
             return true;
         });
+
+        if ($updated) {
+            $this->flash?->success('Statut de la commande mis à jour.');
+        }
+
+        return $updated;
     }
 
     public function cancelOrder(int $id, int $managerId): bool
     {
         if ($id <= 0) {
-            throw new InvalidArgumentException('Identifiant de commande invalide.');
+            $message = 'Identifiant de commande invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
         if (!$this->isManager($managerId)) {
-            throw new InvalidArgumentException('Annulation réservée au gestionnaire.');
+            $message = 'Annulation réservée au gestionnaire.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $order = $this->orderModel->findWithDetails($id);
         if (!$order) {
-            throw new InvalidArgumentException('Commande introuvable.');
+            $message = 'Commande introuvable.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
         $previousStatus = (string) $order->status;
         if (!in_array($previousStatus, ['PENDING', 'CONFIRMED'], true)) {
-            throw new InvalidArgumentException(
-                'Seules les commandes en attente ou confirmées peuvent être annulées.'
-            );
+            $message = 'Seules les commandes en attente ou confirmées peuvent être annulées.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
         }
 
-        return (bool) $order->transaction(function () use (
+        $cancelled = (bool) $order->transaction(function () use (
             $order,
             $id,
             $managerId,
@@ -294,6 +373,12 @@ class OrderService
 
             return true;
         });
+
+        if ($cancelled) {
+            $this->flash?->success('Commande annulée.');
+        }
+
+        return $cancelled;
     }
 
     public function isManager(int $userId): bool
@@ -349,28 +434,44 @@ class OrderService
     /**
      * @param array<string, mixed> $data
      * @return array{customer_id: int, status: string, payment_status: string, payment_method: string|null}
+     * @throws ValidationException
      */
     private function validateHeader(array $data, bool $isCreating = false): array
     {
-        $customerId = $this->positiveInteger(
-            $data['customer_id'] ?? null,
-            'Sélectionne un client valide.'
-        );
+        $validator = (new Validator($data, $this->db))
+            ->required('customer_id', 'Le client')
+            ->numeric('customer_id', 'Le client')
+            ->minValue('customer_id', 1, 'Le client');
 
+        if (!$isCreating) {
+            $validator
+                ->required('status', 'Le statut')
+                ->required('payment_status', 'Le statut de paiement');
+        }
+
+        if ($validator->fails()) {
+            $this->failValidation($data, $validator->errors());
+        }
+
+        $customerId = (int) $data['customer_id'];
         if (!$this->customerService->getCustomerById($customerId)) {
-            throw new InvalidArgumentException('Le client sélectionné est introuvable.');
+            $this->failValidation($data, [
+                'customer_id' => ['Le client sélectionné est introuvable.'],
+            ]);
         }
 
         $status = 'PENDING';
         if (!$isCreating) {
             $status = $data['status'] ?? '';
             if ($status === 'CANCELLED') {
-                throw new InvalidArgumentException(
-                    'Seul un gestionnaire peut annuler une commande.'
-                );
+                $this->failValidation($data, [
+                    'status' => ['Seul un gestionnaire peut annuler une commande.'],
+                ]);
             }
             if (!is_string($status) || !array_key_exists($status, self::USER_STATUSES)) {
-                throw new InvalidArgumentException('Sélectionne un statut de commande valide.');
+                $this->failValidation($data, [
+                    'status' => ['Sélectionne un statut de commande valide.'],
+                ]);
             }
         }
 
@@ -381,20 +482,24 @@ class OrderService
                 !is_string($paymentStatus)
                 || !array_key_exists($paymentStatus, self::PAYMENT_STATUSES)
             ) {
-                throw new InvalidArgumentException('Sélectionne un statut de paiement valide.');
+                $this->failValidation($data, [
+                    'payment_status' => ['Sélectionne un statut de paiement valide.'],
+                ]);
             }
         }
 
         $paymentMethod = $isCreating ? '' : ($data['payment_method'] ?? '');
         if (!is_string($paymentMethod)) {
-            throw new InvalidArgumentException('Sélectionne un mode de paiement valide.');
+            $this->failValidation($data, [
+                'payment_method' => ['Sélectionne un mode de paiement valide.'],
+            ]);
         }
 
         if ($paymentStatus === 'PAID') {
             if (!array_key_exists($paymentMethod, self::PAYMENT_METHODS)) {
-                throw new InvalidArgumentException(
-                    'Un mode de paiement est obligatoire pour une commande payée.'
-                );
+                $this->failValidation($data, [
+                    'payment_method' => ['Un mode de paiement est obligatoire pour une commande payée.'],
+                ]);
             }
         } else {
             $paymentMethod = '';
@@ -409,14 +514,18 @@ class OrderService
     }
 
     /**
+     * @param array<string, mixed> $rawData
      * @param mixed $submittedItems
      * @param array<int, OrderItem> $existingItems
      * @return array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}>
+     * @throws ValidationException
      */
-    private function normalizeItems($submittedItems, array $existingItems): array
+    private function normalizeItems(array $rawData, $submittedItems, array $existingItems): array
     {
         if (!is_array($submittedItems)) {
-            throw new InvalidArgumentException('Ajoute au moins une ligne de commande.');
+            $this->failValidation($rawData, [
+                'items' => ['Ajoute au moins une ligne de commande.'],
+            ]);
         }
 
         /** @var array<int, array<string, mixed>> $existingById */
@@ -431,7 +540,9 @@ class OrderService
 
         foreach ($submittedItems as $line) {
             if (!is_array($line)) {
-                throw new InvalidArgumentException('Une ligne de commande est invalide.');
+                $this->failValidation($rawData, [
+                    'items' => ['Une ligne de commande est invalide.'],
+                ]);
             }
 
             $productValue = $line['product_id'] ?? '';
@@ -441,23 +552,31 @@ class OrderService
                 continue;
             }
 
-            $productId = $this->positiveInteger(
+            $productId = $this->positiveIntegerOrFail(
+                $rawData,
                 $productValue,
+                'items',
                 'Sélectionne un produit valide pour chaque ligne.'
             );
-            $quantity = $this->positiveInteger(
+            $quantity = $this->positiveIntegerOrFail(
+                $rawData,
                 $line['quantity'] ?? null,
+                'items',
                 'La quantité doit être un entier supérieur à zéro.'
             );
 
             $existing = null;
             if ($itemIdValue !== '') {
-                $itemId = $this->positiveInteger(
+                $itemId = $this->positiveIntegerOrFail(
+                    $rawData,
                     $itemIdValue,
+                    'items',
                     'Une ligne de commande est invalide.'
                 );
                 if (!isset($existingById[$itemId]) || isset($usedItemIds[$itemId])) {
-                    throw new InvalidArgumentException('Une ligne ne correspond pas à cette commande.');
+                    $this->failValidation($rawData, [
+                        'items' => ['Une ligne ne correspond pas à cette commande.'],
+                    ]);
                 }
 
                 $usedItemIds[$itemId] = true;
@@ -465,15 +584,17 @@ class OrderService
             }
 
             if (isset($usedProductIds[$productId])) {
-                throw new InvalidArgumentException(
-                    'Un même produit ne peut apparaître qu’une fois dans une commande.'
-                );
+                $this->failValidation($rawData, [
+                    'items' => ['Un même produit ne peut apparaître qu’une fois dans une commande.'],
+                ]);
             }
             $usedProductIds[$productId] = true;
 
             $product = $this->productService->getProductById($productId);
             if (!$product) {
-                throw new InvalidArgumentException('Un produit sélectionné est introuvable.');
+                $this->failValidation($rawData, [
+                    'items' => ['Un produit sélectionné est introuvable.'],
+                ]);
             }
 
             $sameProduct = $existing !== null
@@ -486,7 +607,9 @@ class OrderService
                 : (string) $product['name'];
 
             if ($unitPrice > intdiv(PHP_INT_MAX, $quantity)) {
-                throw new InvalidArgumentException('Le montant de cette ligne est trop élevé.');
+                $this->failValidation($rawData, [
+                    'items' => ['Le montant de cette ligne est trop élevé.'],
+                ]);
             }
 
             $normalized[] = [
@@ -498,22 +621,28 @@ class OrderService
         }
 
         if ($normalized === []) {
-            throw new InvalidArgumentException('Ajoute au moins une ligne de commande.');
+            $this->failValidation($rawData, [
+                'items' => ['Ajoute au moins une ligne de commande.'],
+            ]);
         }
 
         return $normalized;
     }
 
     /**
+     * @param array<string, mixed> $rawData
      * @param array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}> $items
+     * @throws ValidationException
      */
-    private function calculateTotal(array $items): int
+    private function calculateTotal(array $rawData, array $items): int
     {
         $total = 0;
         foreach ($items as $item) {
             $subtotal = $item['quantity'] * $item['unit_price'];
             if ($total > PHP_INT_MAX - $subtotal) {
-                throw new InvalidArgumentException('Le montant total de la commande est trop élevé.');
+                $this->failValidation($rawData, [
+                    'items' => ['Le montant total de la commande est trop élevé.'],
+                ]);
             }
             $total += $subtotal;
         }
@@ -522,7 +651,7 @@ class OrderService
     }
 
     /**
-     * @param array<int, array{product_id: int, product_name: string, quantity: int, unit_price: int}> $items
+     * @param array<string, mixed> $items
      */
     private function insertItems(int $orderId, array $items): void
     {
@@ -549,19 +678,41 @@ class OrderService
     }
 
     /**
+     * @param array<string, mixed> $rawData
      * @param mixed $value
+     * @param string $field
+     * @param string $message
+     * @throws ValidationException
      */
-    private function positiveInteger($value, string $message): int
-    {
+    private function positiveIntegerOrFail(
+        array $rawData,
+        $value,
+        string $field,
+        string $message
+    ): int {
         if (!is_scalar($value) || $value === '') {
-            throw new InvalidArgumentException($message);
+            $this->failValidation($rawData, [$field => [$message]]);
         }
 
         $integer = filter_var($value, FILTER_VALIDATE_INT);
         if ($integer === false || $integer <= 0) {
-            throw new InvalidArgumentException($message);
+            $this->failValidation($rawData, [$field => [$message]]);
         }
 
         return $integer;
+    }
+
+    /**
+     * @param array<string, mixed> $rawData
+     * @param array<string, list<string>> $errors
+     * @throws ValidationException
+     */
+    private function failValidation(array $rawData, array $errors): never
+    {
+        $this->flash?->setErrors($errors);
+        $this->flash?->setOld($rawData);
+        $this->flash?->error('Veuillez corriger les erreurs du formulaire.');
+
+        throw new ValidationException($errors);
     }
 }
