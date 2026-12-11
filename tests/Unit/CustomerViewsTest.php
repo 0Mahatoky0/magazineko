@@ -68,8 +68,7 @@ class CustomerViewsTest extends TestCase
             'data-confirm="Supprimer ce client ?"',
             $html
         );
-        $this->assertStringContainsString('<script nonce="test-nonce">', $html);
-        $this->assertStringContainsString("document.addEventListener('submit'", $html);
+        $this->assertStringContainsString('src="/assets/js/ui-feedback.js" nonce="test-nonce"', $html);
     }
 
     public function testShowViewConfirmsBeforeDeletingCustomer(): void

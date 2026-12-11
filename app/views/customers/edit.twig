@@ -3,17 +3,13 @@
 {% block title %}Modifier un client - Magazineko{% endblock %}
 
 {% block content %}
-{% include "partials/breadcrumb.twig" %}
+ 
 
     <h1>Modifier le client {{ customer.customer_code|e }}</h1>
 
     <a href="/customers/{{ customer.id|e('html_attr') }}">Retour aux détails</a>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     {% for error in errors|default([]) %}
         <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
@@ -106,20 +102,5 @@
         <button type="submit" id="customerEditBtn">Enregistrer les modifications</button>
 
     </form>
-
-    <script>
-    document.getElementById('customerEditForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('customerEditBtn');
-        if (!btn || !this.checkValidity()) {
-            return;
-        }
-        if (btn.disabled) {
-            e.preventDefault();
-            return;
-        }
-        btn.disabled = true;
-        btn.textContent = 'Enregistrement...';
-    });
-    </script>
 
 {% endblock %}

@@ -3,7 +3,7 @@
 {% block title %}Commandes - Magazineko{% endblock %}
 
 {% block content %}
-{% include "partials/breadcrumb.twig" %}
+ 
     {% set search = search|default('') %}
     {% set pagination = pagination|default({
         total: orders|length,
@@ -37,11 +37,7 @@
         <a href="/orders/create">Créer une commande</a>
     </p>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     <section
         id="order-list"
@@ -140,15 +136,27 @@
         </form>
 
         <p role="status" aria-live="polite" data-list-status></p>
-        <p data-list-empty {% if orders is not empty %}hidden{% endif %}>
-            {% if search is not empty %}
-                Aucune commande ne correspond à « {{ search|e }} ».
-            {% elseif filtersActive %}
-                Aucune commande ne correspond aux filtres sélectionnés.
-            {% else %}
-                Aucune commande enregistrée.
-            {% endif %}
-        </p>
+        {% if search is not empty %}
+            {% set emptyTitle = 'Aucune commande ne correspond à « ' ~ search ~ ' ».' %}
+            {% set emptyHint = 'Vérifiez votre saisie ou réinitialisez la recherche et les filtres pour afficher toutes les commandes.' %}
+        {% elseif filtersActive %}
+            {% set emptyTitle = 'Aucune commande ne correspond aux filtres sélectionnés.' %}
+            {% set emptyHint = 'Modifiez les filtres de statut, de période ou de catégorie, ou réinitialisez l’affichage.' %}
+        {% else %}
+            {% set emptyTitle = 'Aucune commande enregistrée.' %}
+            {% set emptyHint = 'Créez une nouvelle commande pour démarrer le suivi.' %}
+        {% endif %}
+        {% include 'partials/empty_state.twig' with {
+            is_api_list: true,
+            is_hidden: orders is not empty,
+            empty_title: emptyTitle,
+            empty_hint: emptyHint,
+            reset_url: '/orders',
+            reset_label: 'Réinitialiser les filtres',
+            show_reset: search is not empty or filtersActive,
+            create_url: '/orders/create',
+            create_label: 'Créer une commande'
+        } %}
 
         <table
             data-list-table

@@ -3,14 +3,8 @@
 {% block title %}Commande {{ order.order_number|e }} - Magazineko{% endblock %}
 
 {% block content %}
-{% include "partials/breadcrumb.twig" %}
+ 
     <h1>Commande {{ order.order_number|e }}</h1>
-
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
 
     <p>
         <strong>Client :</strong>
@@ -127,25 +121,4 @@
             <button type="submit" class="order-show-btn">Annuler la commande</button>
         </form>
     {% endif %}
-
-    <script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
-    document.querySelectorAll('.order-show-form').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            const btn = form.querySelector('.order-show-btn');
-            if (btn?.disabled) {
-                e.preventDefault();
-                return;
-            }
-            const confirmMsg = form.getAttribute('data-confirm');
-            if (confirmMsg && !window.confirm(confirmMsg)) {
-                e.preventDefault();
-                return;
-            }
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = 'Traitement...';
-            }
-        });
-    });
-    </script>
 {% endblock %}

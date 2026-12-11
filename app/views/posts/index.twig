@@ -17,7 +17,12 @@
         </a>
     </nav>
     {% if posts is empty %}
-        <p>No posts yet.</p>
+        {% include 'partials/empty_state.twig' with {
+            empty_title: 'Aucun article publié pour le moment.',
+            empty_hint: 'Exécutez les migrations ou réinitialisez le tri pour consulter les articles.',
+            reset_url: base_url ~ 'posts',
+            reset_label: 'Réinitialiser le tri'
+        } %}
     {% else %}
         <ul class="posts">
             {% for post in posts %}

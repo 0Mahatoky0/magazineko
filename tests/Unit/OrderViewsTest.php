@@ -30,7 +30,7 @@ class OrderViewsTest extends TestCase
         self::assertStringContainsString('items[__INDEX__][product_id]', $html);
         self::assertStringContainsString('id="add-order-item"', $html);
         self::assertStringContainsString('<script nonce="test-nonce">', $html);
-        self::assertStringContainsString("document.addEventListener('submit'", $html);
+        self::assertStringContainsString('src="/assets/js/ui-feedback.js" nonce="test-nonce"', $html);
     }
 
     public function testEditViewRendersExistingOrderLine(): void

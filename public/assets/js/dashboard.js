@@ -3,8 +3,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     const metricSelect = document.getElementById('chart-metric');
     const dateFromInput = document.getElementById('date_from');
     const dateToInput = document.getElementById('date_to');
+    const statusEl = document.getElementById('evolution-status');
+    const chartContainer = document.getElementById('evolution-chart-container');
+
+    const setStatus = (message, isError = false) => {
+        if (!statusEl) {
+            return;
+        }
+        statusEl.textContent = message;
+        statusEl.hidden = message === '';
+        if (isError) {
+            statusEl.className = 'alert alert-danger';
+            statusEl.setAttribute('role', 'alert');
+        } else {
+            statusEl.className = 'loading-status';
+            statusEl.setAttribute('role', 'status');
+        }
+    };
 
     if (!canvas || !metricSelect || typeof Chart === 'undefined') {
+        setStatus('Graphique indisponible pour le moment.', true);
         return;
     }
 
@@ -29,6 +47,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         orders_count: []
     };
 
+    setStatus('Chargement des statistiques...');
+    chartContainer?.setAttribute('aria-busy', 'true');
+
     try {
         const response = await fetch(url, {
             headers: {
@@ -38,14 +59,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         const payload = await response.json();
 
         if (!response.ok || !payload.success || !payload.data) {
-            console.error(payload.error || 'Erreur lors du chargement des données d\'évolution.');
+            setStatus('Impossible de charger les statistiques pour le moment. Veuillez réessayer.', true);
             return;
         }
 
         chartData = payload.data;
+        if (!Array.isArray(chartData.labels) || chartData.labels.length === 0) {
+            setStatus('Aucune donnée disponible pour la période sélectionnée.');
+        } else {
+            setStatus('');
+        }
     } catch (error) {
         console.error('Erreur réseau lors de la récupération des statistiques :', error);
+        setStatus('Impossible de charger les statistiques pour le moment. Veuillez réessayer.', true);
         return;
+    } finally {
+        chartContainer?.removeAttribute('aria-busy');
     }
 
     const buildDatasets = (metric) => {

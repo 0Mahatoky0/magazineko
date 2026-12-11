@@ -3,15 +3,9 @@
 {% block title %}Dashboard - Magazineko{% endblock %}
 
 {% block content %}
-{% include "partials/breadcrumb.twig" %}
+ 
 
 <h1>Dashboard</h1>
-
-{% for flash in flash_messages %}
-    <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
-        {{ flash.message }}
-    </div>
-{% endfor %}
 
 <p>
     Bienvenue,
@@ -70,7 +64,11 @@
         </select>
     </div>
 
-    <div style="position: relative; max-width: 900px; height: 360px;">
+    <p id="evolution-status" class="loading-status" role="status" aria-live="polite" hidden>
+        Chargement des statistiques...
+    </p>
+
+    <div id="evolution-chart-container" style="position: relative; max-width: 900px; height: 360px;">
         <canvas id="evolutionChart"></canvas>
     </div>
 </section>

@@ -93,19 +93,79 @@
             }
 
             .alert {
-                padding: 12px;
+                padding: 12px 14px;
                 margin-bottom: 18px;
                 border-radius: 6px;
+                border: 1px solid transparent;
+                display: flex;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .alert-icon {
+                font-weight: bold;
+                flex-shrink: 0;
             }
 
             .alert-danger {
                 background: #fee2e2;
                 color: #991b1b;
+                border-color: #fecaca;
             }
 
             .alert-success {
                 background: #dcfce7;
                 color: #166534;
+                border-color: #bbf7d0;
+            }
+
+            .alert-warning {
+                background: #fef3c7;
+                color: #92400e;
+                border-color: #fde68a;
+            }
+
+            .alert-info {
+                background: #dbeafe;
+                color: #1e40af;
+                border-color: #bfdbfe;
+            }
+
+            .empty-state {
+                padding: 20px;
+                margin: 16px 0;
+                border: 1px dashed #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                color: #334155;
+            }
+
+            .empty-state-title {
+                margin: 0 0 6px;
+            }
+
+            .empty-state-hint {
+                margin: 0 0 12px;
+                color: #475569;
+            }
+
+            .empty-state-actions {
+                margin: 0;
+                display: flex;
+                gap: 12px;
+                flex-wrap: wrap;
+            }
+
+            .loading-status {
+                color: #475569;
+                font-style: italic;
+                margin: 8px 0;
+            }
+
+            button:disabled,
+            input[type="submit"]:disabled {
+                opacity: 0.65;
+                cursor: not-allowed;
             }
 
             .auth-footer {
@@ -122,18 +182,34 @@
 
     <body>
 
+        {% include "partials/breadcrumb.twig" %}
+        {% for msg in flash_messages|default([]) %}
+            {% set flashType = msg.type|default('info') %}
+            {% if flashType == 'error' or flashType == 'danger' %}
+                {% set alertClass = 'danger' %}
+                {% set flashIcon = '✖' %}
+                {% set flashPrefix = 'Erreur :' %}
+            {% elseif flashType == 'success' %}
+                {% set alertClass = 'success' %}
+                {% set flashIcon = '✔' %}
+                {% set flashPrefix = 'Succès :' %}
+            {% elseif flashType == 'warning' %}
+                {% set alertClass = 'warning' %}
+                {% set flashIcon = '⚠' %}
+                {% set flashPrefix = 'Attention :' %}
+            {% else %}
+                {% set alertClass = 'info' %}
+                {% set flashIcon = 'ℹ' %}
+                {% set flashPrefix = 'Information :' %}
+            {% endif %}
+            <div class="alert alert-{{ alertClass }}" role="alert">
+                <span class="alert-icon" aria-hidden="true">{{ flashIcon }}</span>
+                <span><strong>{{ flashPrefix }}</strong> {{ msg.message|e }}</span>
+            </div>
+        {% endfor %}
         {% block content %}
-{% include "partials/breadcrumb.twig" %}{% endblock %}
-
-        <script nonce="{{ csp_nonce }}">
-            document.addEventListener('submit', function (event) {
-                var form = event.target;
-                var message = form.dataset.confirm;
-
-                if (message && !window.confirm(message)) {
-                    event.preventDefault();
-                }
-            });
-        </script>
+        {% endblock %}
+        
+        <script src="{{ base_url|default('/') }}assets/js/ui-feedback.js" nonce="{{ csp_nonce }}"></script>
     </body>
 </html>

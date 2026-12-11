@@ -116,6 +116,7 @@ class ProductController
             Flight::redirect('/products/create');
             return;
         } catch (PDOException $e) {
+            error_log('[ProductController::store] ' . $e->getMessage());
             $this->flash->setOld($this->getProductOldValues());
             $this->flash->error('Erreur lors de la création du produit.');
 
@@ -182,6 +183,7 @@ class ProductController
             Flight::redirect('/products/' . (int) $id . '/edit');
             return;
         } catch (PDOException $e) {
+            error_log('[ProductController::update] ' . $e->getMessage());
             $this->flash->setOld($this->getProductOldValues());
             $this->flash->error('Erreur lors de la modification du produit.');
 
@@ -205,6 +207,12 @@ class ProductController
             Flight::redirect('/products');
             return;
         } catch (InvalidArgumentException $e) {
+            Flight::redirect('/products');
+            return;
+        } catch (PDOException $e) {
+            error_log('[ProductController::changeStatus] ' . $e->getMessage());
+            $this->flash->error('Erreur lors de la modification du statut du produit.');
+
             Flight::redirect('/products');
             return;
         }
@@ -235,6 +243,7 @@ class ProductController
                 'error' => $e->getMessage()
             ]);
         } catch (PDOException $e) {
+            error_log('[ProductController::delete] ' . $e->getMessage());
             $this->flash->error('Erreur lors de la suppression du produit.');
 
             Flight::redirect('/products');
