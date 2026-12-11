@@ -2,6 +2,16 @@ export function resourceUrl(baseUrl, path) {
     return new URL(path, new URL(baseUrl || '/', document.baseURI)).toString();
 }
 
+export function updateListUrl({ page, search, orderBy, direction }) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('search', search);
+    url.searchParams.set('order_by', orderBy);
+    url.searchParams.set('direction', direction);
+
+    window.history.replaceState(window.history.state, '', url);
+}
+
 export function createCell(value, placeholder = '') {
     const cell = document.createElement('td');
     cell.textContent = value === null || value === undefined || value === ''
