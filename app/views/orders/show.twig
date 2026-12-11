@@ -1,0 +1,150 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Commande {{ order.order_number|e }} - Magazineko{% endblock %}
+
+{% block content %}
+    <h1>Commande {{ order.order_number|e }}</h1>
+
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
+    <p>
+        <strong>Client :</strong>
+        {{ order.customer_code|e }} —
+        {{ order.customer_first_name|e }} {{ order.customer_last_name|e }}
+    </p>
+    <p><strong>Créée par :</strong> {{ order.username|e }}</p>
+    <p><strong>Créée le :</strong> {{ order.created_at|e }}</p>
+    <p><strong>Statut :</strong> {{ statuses[order.status]|default(order.status)|e }}</p>
+    <p>
+        <strong>Paiement :</strong>
+        {{ payment_statuses[order.payment_status]|default(order.payment_status)|e }}
+        {% if order.payment_method %}
+            — {{ payment_methods[order.payment_method]|default(order.payment_method)|e }}
+        {% endif %}
+    </p>
+
+    <h2>Historique du statut</h2>
+    {% if order.status_history is empty %}
+        <p>Aucun historique de statut disponible.</p>
+    {% else %}
+        <ul>
+            {% for entry in order.status_history %}
+                <li>
+                    {% if entry.old_status %}
+                        {{ statuses[entry.old_status]|default(entry.old_status)|e }} →
+                    {% else %}
+                        Création :
+                    {% endif %}
+                    {{ statuses[entry.new_status]|default(entry.new_status)|e }}
+                    — {{ entry.changed_by_username|e }}
+                    — {{ entry.changed_at|e }}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <h2>Lignes de commande</h2>
+    {% if order.items is empty %}
+        <p>Cette commande ne contient aucune ligne.</p>
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Produit</th>
+                    <th>Quantité</th>
+                    <th>Prix unitaire</th>
+                    <th>Sous-total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in order.items %}
+                    <tr>
+                        <td>{{ item.product_name|e }}</td>
+                        <td>{{ item.quantity|e }}</td>
+                        <td>{{ item.unit_price|number_format(0, ',', ' ') }} Ar</td>
+                        <td>{{ (item.quantity * item.unit_price)|number_format(0, ',', ' ') }} Ar</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="3">Total</th>
+                    <th>{{ order.total_amount|number_format(0, ',', ' ') }} Ar</th>
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
+
+    <p>
+        <a href="/orders">Retour aux commandes</a>
+        {% if order.user_id == current_user_id %}
+            |
+            <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier la commande</a>
+        {% endif %}
+    </p>
+
+    {% if order.user_id == current_user_id %}
+        <form action="/orders/{{ order.id|e('html_attr') }}/status" method="POST" class="order-show-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <label for="status">Modifier le statut</label>
+            <select id="status" name="status" required>
+                {% for code, label in user_statuses %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if order.status == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="order-show-btn">Enregistrer le statut</button>
+        </form>
+
+        <form
+            action="/orders/{{ order.id|e('html_attr') }}/delete"
+            method="POST"
+            data-confirm="Supprimer cette commande et ses lignes ?"
+            class="order-show-form"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <button type="submit" class="order-show-btn">Supprimer la commande</button>
+        </form>
+    {% endif %}
+
+    {% if is_manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
+        <form
+            action="/orders/{{ order.id|e('html_attr') }}/cancel"
+            method="POST"
+            data-confirm="Annuler cette commande ?"
+            class="order-show-form"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <button type="submit" class="order-show-btn">Annuler la commande</button>
+        </form>
+    {% endif %}
+
+    <script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
+    document.querySelectorAll('.order-show-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            const btn = form.querySelector('.order-show-btn');
+            if (btn?.disabled) {
+                e.preventDefault();
+                return;
+            }
+            const confirmMsg = form.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                e.preventDefault();
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Traitement...';
+            }
+        });
+    });
+    </script>
+{% endblock %}

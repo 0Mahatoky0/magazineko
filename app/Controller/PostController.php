@@ -31,11 +31,25 @@ class PostController
 
     public function index(): void
     {
+        $query = $this->app->request()->query;
+        $orderByValue = $query['order_by'] ?? null;
+        $orderBy = is_string($orderByValue)
+            && in_array($orderByValue, ['title', 'created_at'], true)
+            ? $orderByValue
+            : 'id';
+        $directionValue = $query['direction'] ?? null;
+        $direction = is_string($directionValue)
+            && strtoupper($directionValue) === 'ASC'
+            ? 'ASC'
+            : 'DESC';
+
         $post = new Post($this->db);
-        $posts = $post->orderByColumn('id', 'DESC')->findAll();
+        $posts = $post->orderByColumn($orderBy, $direction)->findAll();
 
         $this->app->render('posts/index', [
             'posts' => $posts,
+            'order_by' => $orderBy,
+            'order_direction' => $direction,
         ]);
     }
 

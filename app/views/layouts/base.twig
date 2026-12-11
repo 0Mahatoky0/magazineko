@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <title>
+            {% block title %}Magazineko{% endblock %}
+        </title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+                background: #f4f5f9;
+                color: #222;
+            }
+
+            .auth-container {
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                padding: 20px;
+            }
+
+            .auth-card {
+                width: 100%;
+                max-width: 440px;
+                background: white;
+                padding: 35px;
+                border-radius: 12px;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+
+            .auth-header {
+                text-align: center;
+                margin-bottom: 25px;
+            }
+
+            .auth-header h1 {
+                margin-bottom: 8px;
+            }
+
+            .auth-header p {
+                color: #777;
+            }
+
+            .form-group {
+                margin-bottom: 18px;
+            }
+
+            .form-group label {
+                display: block;
+                margin-bottom: 7px;
+                font-weight: bold;
+            }
+
+            .form-group input {
+                width: 100%;
+                padding: 12px;
+                border: 1px solid #ddd;
+                border-radius: 6px;
+                font-size: 15px;
+            }
+
+            .form-group input:focus {
+                outline: none;
+                border-color: #4f46e5;
+            }
+
+            .btn {
+                width: 100%;
+                padding: 13px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 16px;
+            }
+
+            .btn-primary {
+                background: #4f46e5;
+                color: white;
+            }
+
+            .btn-primary:hover {
+                background: #4338ca;
+            }
+
+            .alert {
+                padding: 12px;
+                margin-bottom: 18px;
+                border-radius: 6px;
+            }
+
+            .alert-danger {
+                background: #fee2e2;
+                color: #991b1b;
+            }
+
+            .alert-success {
+                background: #dcfce7;
+                color: #166534;
+            }
+
+            .auth-footer {
+                text-align: center;
+                margin-top: 22px;
+            }
+
+            a {
+                color: #4f46e5;
+                text-decoration: none;
+            }
+        </style>
+    </head>
+
+    <body>
+
+        {% block content %}{% endblock %}
+
+        <script nonce="{{ csp_nonce }}">
+            document.addEventListener('submit', function (event) {
+                var form = event.target;
+                var message = form.dataset.confirm;
+
+                if (message && !window.confirm(message)) {
+                    event.preventDefault();
+                }
+            });
+        </script>
+    </body>
+</html>

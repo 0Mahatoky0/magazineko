@@ -24,6 +24,7 @@ use flight\Session;
 use Tracy\Debugger;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
+use App\Service\Flash;
 
 // Runway loads config.php then services.php for config:get/set. No Engine yet.
 if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
@@ -83,15 +84,6 @@ $twig->addGlobal('app_env', $config->env());
 // Always trailing slash so {{ base_url }}posts joins correctly under subpaths
 $twig->addGlobal('base_url', $config->baseUrl());
 
-// Map Flight render → Twig (single documented view path)
-$app->map('render', function (string $template, array $data = []) use ($app, $twig) {
-    // Allow "welcome" or "welcome.twig"
-    if (substr($template, -5) !== '.twig') {
-        $template .= '.twig';
-    }
-    $app->response()->write($twig->render($template, $data));
-});
-
 // ---------------------------------------------------------------------------
 // Session (flightphp/session)
 // ---------------------------------------------------------------------------
@@ -108,7 +100,9 @@ if (PHP_SAPI === 'cli') {
     $sessionOptions['start_session'] = false;
 }
 $session = new Session($sessionOptions);
-
+$app->map('session', function () use ($session) {
+    return $session;
+});
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)
 // ---------------------------------------------------------------------------
@@ -134,10 +128,32 @@ $container = $container->addRule('*', [
 $container = $container->addRule(Config::class, ['shared' => true]);
 $container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
+$container = $container->addRule(
+    Flash::class,
+    ['shared' => true]
+);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);
 }
 
+// Map Flight render → Twig (single documented view path)
+$app->map('render', function (string $template, array $data = []) use (
+    $app,
+    $twig,
+    $container
+) {
+    if (substr($template, -5) !== '.twig') {
+        $template .= '.twig';
+    }
+
+    $flash = $container->create(Flash::class);
+
+    $data['flash_messages'] = $flash->consumeMessages();
+    $data['flash_errors'] = $flash->consumeErrors();
+    $data['flash_old'] = $flash->consumeOld();
+
+    $app->response()->write($twig->render($template, $data));
+});
 $app->registerContainerHandler(function ($class, $params) use ($container) {
     return $container->create($class, $params);
 });

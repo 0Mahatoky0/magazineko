@@ -1,0 +1,279 @@
+{% for msg in flash_messages|default([]) %}
+    <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+        {{ msg.message|e }}
+    </div>
+{% endfor %}
+
+{% for error in errors|default([]) %}
+    <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
+{% endfor %}
+
+<form action="{{ form_action|e('html_attr') }}" method="POST" id="orderForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+
+    {% set selectedCustomerId = flash_old.customer_id|default(order.customer_id|default('')) %}
+    <div>
+        <label for="customer_id">Client *</label>
+        <select
+            id="customer_id"
+            name="customer_id"
+            class="{{ flash_errors.customer_id is defined ? 'input-error' : '' }}"
+            required
+        >
+            <option value="">Choisir un client</option>
+            {% for customer in customers %}
+                <option
+                    value="{{ customer.id|e('html_attr') }}"
+                    {% if selectedCustomerId == customer.id %}selected{% endif %}
+                >
+                    {{ customer.customer_code|e }} — {{ customer.last_name|e }} {{ customer.first_name|e }}
+                </option>
+            {% endfor %}
+        </select>
+        {% if flash_errors.customer_id is defined %}
+            <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                {% for err in flash_errors.customer_id %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+            </div>
+        {% endif %}
+    </div>
+
+    {% if allow_status_changes %}
+        {% set selectedStatus = flash_old.status|default(order.status|default('PENDING')) %}
+        <div>
+            <label for="status">Statut *</label>
+            <select
+                id="status"
+                name="status"
+                class="{{ flash_errors.status is defined ? 'input-error' : '' }}"
+                required
+            >
+                {% for code, label in statuses %}
+                    <option value="{{ code|e('html_attr') }}" {% if selectedStatus == code %}selected{% endif %}>
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+            {% if flash_errors.status is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.status %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        {% set selectedPaymentStatus = flash_old.payment_status|default(order.payment_status|default('UNPAID')) %}
+        <div>
+            <label for="payment_status">Statut du paiement *</label>
+            <select
+                id="payment_status"
+                name="payment_status"
+                class="{{ flash_errors.payment_status is defined ? 'input-error' : '' }}"
+                required
+            >
+                {% for code, label in payment_statuses %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if selectedPaymentStatus == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+            {% if flash_errors.payment_status is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.payment_status %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        {% set selectedPaymentMethod = flash_old.payment_method|default(order.payment_method|default('')) %}
+        <div>
+            <label for="payment_method">Mode de paiement</label>
+            <select
+                id="payment_method"
+                name="payment_method"
+                class="{{ flash_errors.payment_method is defined ? 'input-error' : '' }}"
+            >
+                <option value="">Non renseigné</option>
+                {% for code, label in payment_methods %}
+                    <option
+                        value="{{ code|e('html_attr') }}"
+                        {% if selectedPaymentMethod == code %}selected{% endif %}
+                    >
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+            {% if flash_errors.payment_method is defined %}
+                <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-top: 0.25rem;">
+                    {% for err in flash_errors.payment_method %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <h2>Lignes de commande</h2>
+    <p>Le prix est repris du produit lors de l’ajout et reste mémorisé sur la commande.</p>
+
+    {% if flash_errors.items is defined %}
+        <div class="field-error" style="color: #dc2626; font-size: 0.875rem; margin-bottom: 0.5rem;">
+            {% for err in flash_errors.items %}<p style="margin: 0;">{{ err|e }}</p>{% endfor %}
+        </div>
+    {% endif %}
+
+    <div id="order-items" data-next-index="{{ order.items|length }}">
+        {% for item in order.items %}
+            <div class="order-item-row">
+                {% if item.id is defined and item.id != '' %}
+                    <input type="hidden" name="items[{{ loop.index0 }}][id]" value="{{ item.id|e('html_attr') }}">
+                {% endif %}
+
+                <label>
+                    Produit *
+                    <select
+                        name="items[{{ loop.index0 }}][product_id]"
+                        data-product-select
+                        required
+                    >
+                        <option value="">Choisir un produit</option>
+                        {% for product in products %}
+                            <option
+                                value="{{ product.id|e('html_attr') }}"
+                                data-price="{{ product.selling_price|e('html_attr') }}"
+                                {% if item.product_id == product.id %}selected{% endif %}
+                            >
+                                {{ product.sku|e }} — {{ product.name|e }} ({{ product.selling_price|number_format(0, ',', ' ') }} Ar)
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    Quantité *
+                    <input
+                        type="number"
+                        name="items[{{ loop.index0 }}][quantity]"
+                        min="1"
+                        step="1"
+                        value="{{ item.quantity|default(1)|e('html_attr') }}"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Prix unitaire (Ar)
+                    <input
+                        type="number"
+                        name="items[{{ loop.index0 }}][unit_price]"
+                        value="{{ item.unit_price|default('')|e('html_attr') }}"
+                        data-unit-price
+                        readonly
+                    >
+                </label>
+
+                <button type="button" data-remove-order-item>Retirer cette ligne</button>
+            </div>
+        {% endfor %}
+    </div>
+
+    <template id="order-item-template">
+        <div class="order-item-row">
+            <label>
+                Produit *
+                <select data-name="items[__INDEX__][product_id]" data-product-select required>
+                    <option value="">Choisir un produit</option>
+                    {% for product in products %}
+                        <option
+                            value="{{ product.id|e('html_attr') }}"
+                            data-price="{{ product.selling_price|e('html_attr') }}"
+                        >
+                            {{ product.sku|e }} — {{ product.name|e }} ({{ product.selling_price|number_format(0, ',', ' ') }} Ar)
+                        </option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <label>
+                Quantité *
+                <input
+                    type="number"
+                    data-name="items[__INDEX__][quantity]"
+                    min="1"
+                    step="1"
+                    value="1"
+                    required
+                >
+            </label>
+
+            <label>
+                Prix unitaire (Ar)
+                <input
+                    type="number"
+                    data-name="items[__INDEX__][unit_price]"
+                    data-unit-price
+                    readonly
+                >
+            </label>
+
+            <button type="button" data-remove-order-item>Retirer cette ligne</button>
+        </div>
+    </template>
+
+    <button type="button" id="add-order-item">Ajouter une ligne</button>
+    <button type="submit" id="orderSubmitBtn">{{ submit_label|e }}</button>
+</form>
+
+<script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
+    (function () {
+        var form = document.getElementById('orderForm');
+        var submitBtn = document.getElementById('orderSubmitBtn');
+        var container = document.getElementById('order-items');
+        var template = document.getElementById('order-item-template');
+        var addButton = document.getElementById('add-order-item');
+        if (!container || !template || !addButton) {
+            return;
+        }
+
+        var nextIndex = parseInt(container.dataset.nextIndex, 10) || 0;
+
+        container.addEventListener('change', function (event) {
+            if (!event.target.matches('[data-product-select]')) {
+                return;
+            }
+
+            var option = event.target.options[event.target.selectedIndex];
+            var price = option ? option.dataset.price : '';
+            event.target.closest('.order-item-row')
+                .querySelector('[data-unit-price]').value = price || '';
+        });
+
+        container.addEventListener('click', function (event) {
+            var removeButton = event.target.closest('[data-remove-order-item]');
+            if (removeButton) {
+                removeButton.closest('.order-item-row').remove();
+            }
+        });
+
+        addButton.addEventListener('click', function () {
+            var row = template.content.firstElementChild.cloneNode(true);
+            row.querySelectorAll('[data-name]').forEach(function (field) {
+                field.name = field.dataset.name.replace('__INDEX__', String(nextIndex));
+            });
+            nextIndex += 1;
+            container.appendChild(row);
+        });
+
+        if (form && submitBtn) {
+            form.addEventListener('submit', function (e) {
+                if (!this.checkValidity()) {
+                    return;
+                }
+                if (submitBtn.disabled) {
+                    e.preventDefault();
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Enregistrement...';
+            });
+        }
+    })();
+</script>

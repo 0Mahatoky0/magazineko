@@ -1,0 +1,256 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Commandes - Magazineko{% endblock %}
+
+{% block content %}
+    {% set search = search|default('') %}
+    {% set pagination = pagination|default({
+        total: orders|length,
+        page: 1,
+        per_page: 10,
+        last_page: 1
+    }) %}
+    {% set statusLabels = statuses|default({}) %}
+    {% set paymentStatusLabels = payment_statuses|default({}) %}
+    {% set currentUserId = current_user_id|default(0) %}
+    {% set manager = is_manager|default(false) %}
+    {% set filterStatus = filter_status|default('') %}
+    {% set filterDateFrom = filter_date_from|default('') %}
+    {% set filterDateTo = filter_date_to|default('') %}
+    {% set filterCategoryId = filter_category_id|default('') %}
+    {% set filtersActive = filterStatus is not empty
+        or filterDateFrom is not empty
+        or filterDateTo is not empty
+        or filterCategoryId is not empty %}
+    {% set filterQuery = 'search=' ~ (search|url_encode)
+        ~ '&status=' ~ (filterStatus|url_encode)
+        ~ '&date_from=' ~ (filterDateFrom|url_encode)
+        ~ '&date_to=' ~ (filterDateTo|url_encode)
+        ~ '&category_id=' ~ (filterCategoryId|url_encode) %}
+
+    <h1>Gestion des commandes</h1>
+
+    <p>
+        <a href="/dashboard">Dashboard</a>
+        |
+        <a href="/orders/create">Créer une commande</a>
+    </p>
+
+    {% for msg in flash_messages|default([]) %}
+        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
+            {{ msg.message|e }}
+        </div>
+    {% endfor %}
+
+    <section
+        id="order-list"
+        data-list-route="orders"
+        data-base-url="{{ base_url|default('/')|e('html_attr') }}"
+        data-csrf-token="{{ csrf_token|e('html_attr') }}"
+        data-per-page="{{ pagination.per_page }}"
+        data-current-user-id="{{ currentUserId|e('html_attr') }}"
+        data-is-manager="{{ manager ? '1' : '0' }}"
+        data-status-labels="{{ statusLabels|json_encode|e('html_attr') }}"
+        data-payment-status-labels="{{ paymentStatusLabels|json_encode|e('html_attr') }}"
+    >
+        <form
+            action="/orders"
+            method="GET"
+            data-list-form
+            data-server-filters-active="{{ filtersActive ? '1' : '0' }}"
+        >
+            <label for="order-search">Rechercher une commande</label>
+            <input
+                id="order-search"
+                type="search"
+                name="search"
+                data-list-search
+                value="{{ search|e('html_attr') }}"
+            >
+            <input
+                type="hidden"
+                name="order_by"
+                data-list-order-by
+                value="{{ order_by|default('created_at')|e('html_attr') }}"
+            >
+            <input
+                type="hidden"
+                name="direction"
+                data-list-direction
+                value="{{ order_direction|default('DESC')|e('html_attr') }}"
+            >
+            <input type="hidden" name="status" value="{{ filterStatus|e('html_attr') }}">
+            <input type="hidden" name="date_from" value="{{ filterDateFrom|e('html_attr') }}">
+            <input type="hidden" name="date_to" value="{{ filterDateTo|e('html_attr') }}">
+            <input type="hidden" name="category_id" value="{{ filterCategoryId|e('html_attr') }}">
+            <button type="submit" data-list-submit>Rechercher</button>
+            <a
+                href="/orders"
+                data-list-clear
+                {% if search is empty %}hidden{% endif %}
+            >Effacer</a>
+        </form>
+
+        <form action="/orders" method="GET">
+            <input type="hidden" name="search" value="{{ search|e('html_attr') }}">
+            <input type="hidden" name="order_by" value="{{ order_by|default('created_at')|e('html_attr') }}">
+            <input type="hidden" name="direction" value="{{ order_direction|default('DESC')|e('html_attr') }}">
+
+            <label for="order-filter-status">Statut</label>
+            <select id="order-filter-status" name="status">
+                <option value="">Tous les statuts</option>
+                {% for value, label in statusLabels %}
+                    <option value="{{ value|e('html_attr') }}" {% if filterStatus == value %}selected{% endif %}>
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label for="order-filter-date-from">Du</label>
+            <input
+                id="order-filter-date-from"
+                type="date"
+                name="date_from"
+                value="{{ filterDateFrom|e('html_attr') }}"
+            >
+            <label for="order-filter-date-to">Au</label>
+            <input
+                id="order-filter-date-to"
+                type="date"
+                name="date_to"
+                value="{{ filterDateTo|e('html_attr') }}"
+            >
+
+            <label for="order-filter-category">Catégorie des produits</label>
+            <select id="order-filter-category" name="category_id">
+                <option value="">Toutes les catégories</option>
+                {% for category in categories|default([]) %}
+                    <option
+                        value="{{ category.id|e('html_attr') }}"
+                        {% if filterCategoryId == category.id %}selected{% endif %}
+                    >{{ category.name|e }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Filtrer</button>
+            {% if filtersActive %}
+                <a href="/orders">Effacer les filtres</a>
+            {% endif %}
+        </form>
+
+        <p role="status" aria-live="polite" data-list-status></p>
+        <p data-list-empty {% if orders is not empty %}hidden{% endif %}>
+            {% if search is not empty %}
+                Aucune commande ne correspond à « {{ search|e }} ».
+            {% elseif filtersActive %}
+                Aucune commande ne correspond aux filtres sélectionnés.
+            {% else %}
+                Aucune commande enregistrée.
+            {% endif %}
+        </p>
+
+        <table
+            data-list-table
+            border="1"
+            cellpadding="8"
+            cellspacing="0"
+            {% if orders is empty %}hidden{% endif %}
+        >
+            <thead>
+                <tr>
+                    <th data-sort-header="order_number" aria-sort="{% if order_by|default('created_at') == 'order_number' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=order_number&amp;direction={{ order_by|default('created_at') == 'order_number' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="order_number">Numéro<span data-sort-indicator>{% if order_by|default('created_at') == 'order_number' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th data-sort-header="customer" aria-sort="{% if order_by|default('created_at') == 'customer' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=customer&amp;direction={{ order_by|default('created_at') == 'customer' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="customer">Client<span data-sort-indicator>{% if order_by|default('created_at') == 'customer' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th data-sort-header="status" aria-sort="{% if order_by|default('created_at') == 'status' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=status&amp;direction={{ order_by|default('created_at') == 'status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="status">Statut<span data-sort-indicator>{% if order_by|default('created_at') == 'status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th data-sort-header="payment_status" aria-sort="{% if order_by|default('created_at') == 'payment_status' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=payment_status&amp;direction={{ order_by|default('created_at') == 'payment_status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="payment_status">Paiement<span data-sort-indicator>{% if order_by|default('created_at') == 'payment_status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th data-sort-header="total_amount" aria-sort="{% if order_by|default('created_at') == 'total_amount' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=total_amount&amp;direction={{ order_by|default('created_at') == 'total_amount' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="total_amount">Total<span data-sort-indicator>{% if order_by|default('created_at') == 'total_amount' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th data-sort-header="created_at" aria-sort="{% if order_by|default('created_at') == 'created_at' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=created_at&amp;direction={{ order_by|default('created_at') == 'created_at' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="created_at">Créée le<span data-sort-indicator>{% if order_by|default('created_at') == 'created_at' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                    </th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody data-list-body>
+                {% for order in orders %}
+                    <tr>
+                        <td>{{ order.order_number|e }}</td>
+                        <td>{{ order.customer_first_name|e }} {{ order.customer_last_name|e }}</td>
+                        <td>{{ statusLabels[order.status]|default(order.status)|e }}</td>
+                        <td>{{ paymentStatusLabels[order.payment_status]|default(order.payment_status)|e }}</td>
+                        <td>{{ order.total_amount|number_format(0, ',', ' ') }} Ar</td>
+                        <td>{{ order.created_at|default('-')|e }}</td>
+                        <td>
+                            <a href="/orders/{{ order.id|e('html_attr') }}">Détails</a>
+                            {% if order.user_id == currentUserId %}
+                                |
+                                <a href="/orders/{{ order.id|e('html_attr') }}/edit">Modifier</a>
+                                <form
+                                    action="/orders/{{ order.id|e('html_attr') }}/delete"
+                                    method="POST"
+                                    style="display:inline"
+                                    data-confirm="Supprimer cette commande et ses lignes ?"
+                                    class="order-action-form"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
+                                    <button type="submit">Supprimer</button>
+                                </form>
+                            {% endif %}
+                            {% if manager and (order.status == 'PENDING' or order.status == 'CONFIRMED') %}
+                                <form
+                                    action="/orders/{{ order.id|e('html_attr') }}/cancel"
+                                    method="POST"
+                                    style="display:inline"
+                                    data-confirm="Annuler cette commande ?"
+                                    class="order-action-form"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token|e('html_attr') }}"
+                                    >
+                                    <button type="submit">Annuler</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p data-list-info>
+            {{ pagination.total }} commande(s) —
+            page {{ pagination.page }} sur {{ pagination.last_page }}
+        </p>
+        <nav
+            aria-label="Pagination des commandes"
+            data-list-pagination
+            {% if pagination.last_page <= 1 %}hidden{% endif %}
+        >
+            <a
+                href="/orders?{{ filterQuery }}&amp;page={{ max(1, pagination.page - 1) }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
+                data-list-previous
+                {% if pagination.page <= 1 %}hidden{% endif %}
+            >Précédent</a>
+            <a
+                href="/orders?{{ filterQuery }}&amp;page={{ min(pagination.last_page, pagination.page + 1) }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
+                data-list-next
+                {% if pagination.page >= pagination.last_page %}hidden{% endif %}
+            >Suivant</a>
+        </nav>
+    </section>
+
+    <script type="module" src="{{ base_url|default('/') }}js/order-list.js" nonce="{{ csp_nonce|default('') }}"></script>
+{% endblock %}

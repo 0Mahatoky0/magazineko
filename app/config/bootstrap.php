@@ -1,5 +1,7 @@
 <?php
 
+use flight\Session;
+
 /**
  * Application bootstrap — one robust layout only.
  *
@@ -83,5 +85,20 @@ require __DIR__ . $ds . 'services.php';
 
 $router = $app->router();
 require __DIR__ . $ds . 'routes.php';
+
+$app->register('session', Session::class);
+
+$app->map('notFound', function () use ($app) {
+    $request = $app->request();
+
+    $app->response()
+        ->clearBody()
+        ->status(404);
+
+    $app->render('errors/404.twig', [
+        'url' => $request->url,
+        'csp_nonce' => $app->get('csp_nonce'),
+    ]);
+});
 
 $app->start();
