@@ -122,7 +122,8 @@
 
     <body>
 
-        {% block content %}{% endblock %}
+        {% block content %}
+{% include "partials/breadcrumb.twig" %}{% endblock %}
 
         <script nonce="{{ csp_nonce }}">
             document.addEventListener('submit', function (event) {

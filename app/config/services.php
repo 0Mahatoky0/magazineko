@@ -157,7 +157,8 @@ $app->map('render', function (string $template, array $data = []) use (
 $app->registerContainerHandler(function ($class, $params) use ($container) {
     return $container->create($class, $params);
 });
-
+$requestPath = parse_url(Flight::request()->url, PHP_URL_PATH) ?: '/';
+$twig->addGlobal('app_path', $requestPath);
 // Helper for non-route code: $app->make(SomeClass::class)
 $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);

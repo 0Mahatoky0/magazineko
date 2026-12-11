@@ -55,7 +55,7 @@ class DashboardController
         Flight::redirect('/dashboard');
     }
 
-    private function sanitizeDate(mixed $value): ?string
+    private function sanitizeDate(mixed $value)
     {
         if (!is_string($value)) { {
                 return null;

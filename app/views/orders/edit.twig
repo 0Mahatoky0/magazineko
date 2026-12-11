@@ -3,6 +3,7 @@
 {% block title %}Modifier {{ order.order_number|e }} - Magazineko{% endblock %}
 
 {% block content %}
+{% include "partials/breadcrumb.twig" %}
     <h1>Modifier la commande {{ order.order_number|e }}</h1>
     <p><a href="/orders/{{ order.id|e('html_attr') }}">Retour aux détails</a></p>
 

@@ -3,6 +3,7 @@
 {% block title %}Détails du produit - Magazineko{% endblock %}
 
 {% block content %}
+{% include "partials/breadcrumb.twig" %}
     <h1>{{ product.name|e }}</h1>
 
     <a href="/products">Retour aux produits</a>

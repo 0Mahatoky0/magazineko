@@ -3,6 +3,7 @@
 {% block title %}Commande {{ order.order_number|e }} - Magazineko{% endblock %}
 
 {% block content %}
+{% include "partials/breadcrumb.twig" %}
     <h1>Commande {{ order.order_number|e }}</h1>
 
     {% for msg in flash_messages|default([]) %}

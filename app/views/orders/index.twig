@@ -3,6 +3,7 @@
 {% block title %}Commandes - Magazineko{% endblock %}
 
 {% block content %}
+{% include "partials/breadcrumb.twig" %}
     {% set search = search|default('') %}
     {% set pagination = pagination|default({
         total: orders|length,
