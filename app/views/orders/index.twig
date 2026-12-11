@@ -14,6 +14,19 @@
     {% set paymentStatusLabels = payment_statuses|default({}) %}
     {% set currentUserId = current_user_id|default(0) %}
     {% set manager = is_manager|default(false) %}
+    {% set filterStatus = filter_status|default('') %}
+    {% set filterDateFrom = filter_date_from|default('') %}
+    {% set filterDateTo = filter_date_to|default('') %}
+    {% set filterCategoryId = filter_category_id|default('') %}
+    {% set filtersActive = filterStatus is not empty
+        or filterDateFrom is not empty
+        or filterDateTo is not empty
+        or filterCategoryId is not empty %}
+    {% set filterQuery = 'search=' ~ (search|url_encode)
+        ~ '&status=' ~ (filterStatus|url_encode)
+        ~ '&date_from=' ~ (filterDateFrom|url_encode)
+        ~ '&date_to=' ~ (filterDateTo|url_encode)
+        ~ '&category_id=' ~ (filterCategoryId|url_encode) %}
 
     <h1>Gestion des commandes</h1>
 
@@ -40,7 +53,12 @@
         data-status-labels="{{ statusLabels|json_encode|e('html_attr') }}"
         data-payment-status-labels="{{ paymentStatusLabels|json_encode|e('html_attr') }}"
     >
-        <form action="/orders" method="GET" data-list-form>
+        <form
+            action="/orders"
+            method="GET"
+            data-list-form
+            data-server-filters-active="{{ filtersActive ? '1' : '0' }}"
+        >
             <label for="order-search">Rechercher une commande</label>
             <input
                 id="order-search"
@@ -61,6 +79,10 @@
                 data-list-direction
                 value="{{ order_direction|default('DESC')|e('html_attr') }}"
             >
+            <input type="hidden" name="status" value="{{ filterStatus|e('html_attr') }}">
+            <input type="hidden" name="date_from" value="{{ filterDateFrom|e('html_attr') }}">
+            <input type="hidden" name="date_to" value="{{ filterDateTo|e('html_attr') }}">
+            <input type="hidden" name="category_id" value="{{ filterCategoryId|e('html_attr') }}">
             <button type="submit" data-list-submit>Rechercher</button>
             <a
                 href="/orders"
@@ -69,10 +91,59 @@
             >Effacer</a>
         </form>
 
+        <form action="/orders" method="GET">
+            <input type="hidden" name="search" value="{{ search|e('html_attr') }}">
+            <input type="hidden" name="order_by" value="{{ order_by|default('created_at')|e('html_attr') }}">
+            <input type="hidden" name="direction" value="{{ order_direction|default('DESC')|e('html_attr') }}">
+
+            <label for="order-filter-status">Statut</label>
+            <select id="order-filter-status" name="status">
+                <option value="">Tous les statuts</option>
+                {% for value, label in statusLabels %}
+                    <option value="{{ value|e('html_attr') }}" {% if filterStatus == value %}selected{% endif %}>
+                        {{ label|e }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label for="order-filter-date-from">Du</label>
+            <input
+                id="order-filter-date-from"
+                type="date"
+                name="date_from"
+                value="{{ filterDateFrom|e('html_attr') }}"
+            >
+            <label for="order-filter-date-to">Au</label>
+            <input
+                id="order-filter-date-to"
+                type="date"
+                name="date_to"
+                value="{{ filterDateTo|e('html_attr') }}"
+            >
+
+            <label for="order-filter-category">Catégorie des produits</label>
+            <select id="order-filter-category" name="category_id">
+                <option value="">Toutes les catégories</option>
+                {% for category in categories|default([]) %}
+                    <option
+                        value="{{ category.id|e('html_attr') }}"
+                        {% if filterCategoryId == category.id %}selected{% endif %}
+                    >{{ category.name|e }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Filtrer</button>
+            {% if filtersActive %}
+                <a href="/orders">Effacer les filtres</a>
+            {% endif %}
+        </form>
+
         <p role="status" aria-live="polite" data-list-status></p>
         <p data-list-empty {% if orders is not empty %}hidden{% endif %}>
             {% if search is not empty %}
                 Aucune commande ne correspond à « {{ search|e }} ».
+            {% elseif filtersActive %}
+                Aucune commande ne correspond aux filtres sélectionnés.
             {% else %}
                 Aucune commande enregistrée.
             {% endif %}
@@ -88,22 +159,22 @@
             <thead>
                 <tr>
                     <th data-sort-header="order_number" aria-sort="{% if order_by|default('created_at') == 'order_number' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=order_number&amp;direction={{ order_by|default('created_at') == 'order_number' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="order_number">Numéro<span data-sort-indicator>{% if order_by|default('created_at') == 'order_number' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=order_number&amp;direction={{ order_by|default('created_at') == 'order_number' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="order_number">Numéro<span data-sort-indicator>{% if order_by|default('created_at') == 'order_number' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th data-sort-header="customer" aria-sort="{% if order_by|default('created_at') == 'customer' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=customer&amp;direction={{ order_by|default('created_at') == 'customer' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="customer">Client<span data-sort-indicator>{% if order_by|default('created_at') == 'customer' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=customer&amp;direction={{ order_by|default('created_at') == 'customer' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="customer">Client<span data-sort-indicator>{% if order_by|default('created_at') == 'customer' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th data-sort-header="status" aria-sort="{% if order_by|default('created_at') == 'status' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=status&amp;direction={{ order_by|default('created_at') == 'status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="status">Statut<span data-sort-indicator>{% if order_by|default('created_at') == 'status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=status&amp;direction={{ order_by|default('created_at') == 'status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="status">Statut<span data-sort-indicator>{% if order_by|default('created_at') == 'status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th data-sort-header="payment_status" aria-sort="{% if order_by|default('created_at') == 'payment_status' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=payment_status&amp;direction={{ order_by|default('created_at') == 'payment_status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="payment_status">Paiement<span data-sort-indicator>{% if order_by|default('created_at') == 'payment_status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=payment_status&amp;direction={{ order_by|default('created_at') == 'payment_status' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="payment_status">Paiement<span data-sort-indicator>{% if order_by|default('created_at') == 'payment_status' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th data-sort-header="total_amount" aria-sort="{% if order_by|default('created_at') == 'total_amount' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=total_amount&amp;direction={{ order_by|default('created_at') == 'total_amount' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="total_amount">Total<span data-sort-indicator>{% if order_by|default('created_at') == 'total_amount' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=total_amount&amp;direction={{ order_by|default('created_at') == 'total_amount' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="total_amount">Total<span data-sort-indicator>{% if order_by|default('created_at') == 'total_amount' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th data-sort-header="created_at" aria-sort="{% if order_by|default('created_at') == 'created_at' %}{{ order_direction|default('DESC') == 'ASC' ? 'ascending' : 'descending' }}{% else %}none{% endif %}">
-                        <a href="/orders?search={{ search|url_encode }}&amp;order_by=created_at&amp;direction={{ order_by|default('created_at') == 'created_at' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="created_at">Créée le<span data-sort-indicator>{% if order_by|default('created_at') == 'created_at' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
+                        <a href="/orders?{{ filterQuery }}&amp;order_by=created_at&amp;direction={{ order_by|default('created_at') == 'created_at' and order_direction|default('DESC') == 'ASC' ? 'DESC' : 'ASC' }}" data-sort-column="created_at">Créée le<span data-sort-indicator>{% if order_by|default('created_at') == 'created_at' %} {{ order_direction|default('DESC') == 'ASC' ? '↑' : '↓' }}{% endif %}</span></a>
                     </th>
                     <th>Actions</th>
                 </tr>
@@ -169,12 +240,12 @@
             {% if pagination.last_page <= 1 %}hidden{% endif %}
         >
             <a
-                href="/orders?page={{ max(1, pagination.page - 1) }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
+                href="/orders?{{ filterQuery }}&amp;page={{ max(1, pagination.page - 1) }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
                 data-list-previous
                 {% if pagination.page <= 1 %}hidden{% endif %}
             >Précédent</a>
             <a
-                href="/orders?page={{ min(pagination.last_page, pagination.page + 1) }}&amp;search={{ search|url_encode }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
+                href="/orders?{{ filterQuery }}&amp;page={{ min(pagination.last_page, pagination.page + 1) }}&amp;order_by={{ order_by|default('created_at')|url_encode }}&amp;direction={{ order_direction|default('DESC')|url_encode }}"
                 data-list-next
                 {% if pagination.page >= pagination.last_page %}hidden{% endif %}
             >Suivant</a>

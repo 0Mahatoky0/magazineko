@@ -28,9 +28,10 @@ class OrderControllerApi
         $this->app = $app;
         $this->session = $session;
 
+        $listService = new ListService($db);
         $customerService = new CustomerService(
             new Customer($db),
-            new ListService($db)
+            $listService
         );
         $productService = new ProductService(
             new Product($db),
@@ -39,7 +40,10 @@ class OrderControllerApi
         $this->orderService = new OrderService(
             $db,
             $customerService,
-            $productService
+            $productService,
+            null,
+            null,
+            $listService
         );
     }
 

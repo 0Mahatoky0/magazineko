@@ -27,6 +27,7 @@ class OrderController
     private Engine $app;
     private Session $session;
     private Flash $flash;
+    private Category $categoryModel;
     private CustomerService $customerService;
     private ProductService $productService;
     private OrderService $orderService;
@@ -38,16 +39,18 @@ class OrderController
         $this->flash = $flash;
 
         $pdo = $this->resolvePdo($db);
+        $listService = new ListService($db);
+        $this->categoryModel = new Category($db);
 
         $this->customerService = new CustomerService(
             new Customer($db),
-            new ListService($db),
+            $listService,
             $pdo,
             $this->flash
         );
         $this->productService = new ProductService(
             new Product($db),
-            new Category($db),
+            $this->categoryModel,
             $pdo,
             $this->flash
         );
@@ -56,7 +59,8 @@ class OrderController
             $this->customerService,
             $this->productService,
             $pdo,
-            $this->flash
+            $this->flash,
+            $listService
         );
     }
 
@@ -93,13 +97,35 @@ class OrderController
             ? 'ASC'
             : 'DESC';
 
+        $statusValue = $query['status'] ?? '';
+        $status = is_string($statusValue)
+            && array_key_exists($statusValue, OrderService::STATUSES)
+            ? $statusValue
+            : '';
+        $dateFrom = $this->dateFilter($query['date_from'] ?? '');
+        $dateTo = $this->dateFilter($query['date_to'] ?? '');
+        $categories = $this->categoryModel->findAll();
+        $categoryValue = filter_var(
+            $query['category_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+        $categoryId = $categoryValue !== false && $categoryValue !== null
+            && $categoryValue > 0
+            && $this->categoryModel->findById($categoryValue) !== null
+            ? $categoryValue
+            : null;
+
         $pagination = $this->orderService->searchOrders(
             $userId,
             $search,
             $page,
             10,
             $orderBy,
-            $direction
+            $direction,
+            $status !== '' ? $status : null,
+            $dateFrom !== '' ? $dateFrom : null,
+            $dateTo !== '' ? $dateTo : null,
+            $categoryId
         );
 
         $this->app->render('orders/index', [
@@ -108,6 +134,11 @@ class OrderController
             'search' => $search,
             'order_by' => $orderBy,
             'order_direction' => $direction,
+            'filter_status' => $status,
+            'filter_date_from' => $dateFrom,
+            'filter_date_to' => $dateTo,
+            'filter_category_id' => $categoryId,
+            'categories' => $categories,
             'current_user_id' => $userId,
             'is_manager' => $this->orderService->isManager($userId),
             'statuses' => OrderService::STATUSES,
@@ -118,6 +149,20 @@ class OrderController
             'flash_errors' => $this->flash->consumeErrors(),
             'flash_old' => $this->flash->consumeOld(),
         ]);
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private function dateFilter($value): string
+    {
+        if (!is_string($value) || preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) !== 1) {
+            return '';
+        }
+
+        [$year, $month, $day] = array_map('intval', explode('-', $value));
+
+        return checkdate($month, $day, $year) ? $value : '';
     }
 
     public function create(): void
