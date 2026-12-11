@@ -87,8 +87,14 @@ class OrderViewsTest extends TestCase
         ];
         $html = $this->twig->render('orders/index.twig', [
             'orders' => [$order],
+            'search' => 'CMD-000042',
             'order_by' => 'created_at',
             'order_direction' => 'DESC',
+            'filter_status' => 'PENDING',
+            'filter_date_from' => '2026-12-08',
+            'filter_date_to' => '2026-12-10',
+            'filter_category_id' => 4,
+            'categories' => [['id' => 4, 'name' => 'Papeterie']],
             'current_user_id' => 7,
             'is_manager' => false,
             'statuses' => ['PENDING' => 'En attente'],
@@ -153,6 +159,14 @@ class OrderViewsTest extends TestCase
         self::assertStringContainsString('CMD-000042', $html);
         self::assertStringContainsString('data-list-route="orders"', $html);
         self::assertStringContainsString('data-list-form', $html);
+        self::assertStringContainsString('data-server-filters-active="1"', $html);
+        self::assertStringContainsString('value="2026-12-08"', $html);
+        self::assertStringContainsString('value="2026-12-10"', $html);
+        self::assertStringContainsString('Papeterie</option>', $html);
+        self::assertStringContainsString(
+            'search=CMD-000042&amp;status=PENDING&amp;date_from=2026-12-08',
+            $html
+        );
         self::assertStringContainsString(
             'src="/js/order-list.js"',
             $html

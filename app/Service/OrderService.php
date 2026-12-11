@@ -51,29 +51,31 @@ class OrderService
     ];
 
     private PDO|SimplePdo $db;
-    private ?PDO $pdo;
     private Order $orderModel;
     private OrderItem $orderItemModel;
     private OrderStatusHistory $orderStatusHistoryModel;
     private CustomerService $customerService;
     private ProductService $productService;
     private ?Flash $flash;
+    private ?ListService $listService;
 
     public function __construct(
         PDO|SimplePdo $db,
         CustomerService $customerService,
         ProductService $productService,
         ?PDO $pdo = null,
-        ?Flash $flash = null
+        ?Flash $flash = null,
+        ?ListService $listService = null
     ) {
         $this->db = $db;
-        $this->pdo = $pdo ?? ($db instanceof PDO ? $db : null);
         $this->orderModel = new Order($db);
         $this->orderItemModel = new OrderItem($db);
         $this->orderStatusHistoryModel = new OrderStatusHistory($db);
         $this->customerService = $customerService;
         $this->productService = $productService;
         $this->flash = $flash;
+        $this->listService = $listService
+            ?? ($pdo !== null ? new ListService($pdo) : null);
     }
 
     /**
@@ -119,7 +121,11 @@ class OrderService
         int $page = 1,
         int $perPage = 10,
         ?string $orderBy = null,
-        string $direction = 'DESC'
+        string $direction = 'DESC',
+        ?string $status = null,
+        ?string $dateFrom = null,
+        ?string $dateTo = null,
+        ?int $categoryId = null
     ): array {
         if ($userId <= 0) {
             throw new InvalidArgumentException('Utilisateur invalide.');
@@ -134,7 +140,15 @@ class OrderService
             throw new InvalidArgumentException('Pagination de commandes invalide.');
         }
 
-        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+        $orderColumns = [
+            'order_number' => 'sales_order.order_number',
+            'customer' => 'customer.last_name',
+            'status' => 'sales_order.status',
+            'payment_status' => 'sales_order.payment_status',
+            'total_amount' => 'sales_order.total_amount',
+            'created_at' => 'sales_order.created_at',
+        ];
+        if ($orderBy === null || !isset($orderColumns[$orderBy])) {
             $orderBy = 'created_at';
         }
 
@@ -143,32 +157,112 @@ class OrderService
             $direction = 'DESC';
         }
 
-        $ownerId = $this->isManager($userId) ? null : $userId;
-        $total = $this->countOrders($ownerId, $term);
-        $lastPage = max(1, (int) ceil($total / $perPage));
-        $page = min($page, $lastPage);
-
-        $orders = [];
-        foreach (
-            $this->orderModel->findAllWithDetails(
-                $ownerId,
-                $orderBy,
-                $direction,
-                $perPage,
-                ($page - 1) * $perPage,
-                $term
-            ) as $order
+        if (
+            ($status !== null && !array_key_exists($status, self::STATUSES))
+            || ($categoryId !== null && $categoryId <= 0)
         ) {
-            $orders[] = $order->getData();
+            throw new InvalidArgumentException('Filtres de commandes invalides.');
         }
 
-        return [
-            'data' => $orders,
-            'total' => $total,
-            'page' => $page,
-            'per_page' => $perPage,
-            'last_page' => $lastPage,
+        $ownerId = $this->isManager($userId) ? null : $userId;
+        if ($this->listService === null) {
+            throw new RuntimeException('Le service de liste des commandes n’est pas configuré.');
+        }
+
+        $joins = [
+            [
+                'table' => 'customer',
+                'left' => 'customer.id',
+                'right' => 'sales_order.customer_id',
+            ],
+            [
+                'table' => 'user',
+                'alias' => 'app_user',
+                'left' => 'app_user.id',
+                'right' => 'sales_order.user_id',
+            ],
         ];
+        $filters = [];
+        if ($ownerId !== null) {
+            $filters[] = [
+                'column' => 'sales_order.user_id',
+                'operator' => '=',
+                'value' => $ownerId,
+            ];
+        }
+        if ($status !== null) {
+            $filters[] = [
+                'column' => 'sales_order.status',
+                'operator' => '=',
+                'value' => $status,
+            ];
+        }
+        if ($dateFrom !== null) {
+            $filters[] = [
+                'column' => 'sales_order.created_at',
+                'operator' => '>=',
+                'value' => $dateFrom . ' 00:00:00',
+            ];
+        }
+        if ($dateTo !== null) {
+            $filters[] = [
+                'column' => 'sales_order.created_at',
+                'operator' => '<=',
+                'value' => $dateTo . ' 23:59:59',
+            ];
+        }
+        if ($categoryId !== null) {
+            $joins[] = [
+                'table' => 'order_item',
+                'left' => 'order_item.order_id',
+                'right' => 'sales_order.id',
+            ];
+            $joins[] = [
+                'table' => 'product',
+                'left' => 'product.id',
+                'right' => 'order_item.product_id',
+            ];
+            $filters[] = [
+                'column' => 'product.category_id',
+                'operator' => '=',
+                'value' => $categoryId,
+            ];
+        }
+
+        // Plusieurs lignes peuvent appartenir à la catégorie d’une même commande.
+        return $this->listService->search(
+            'sales_order',
+            [
+                'sales_order.order_number',
+                'customer.customer_code',
+                'customer.first_name',
+                'customer.last_name',
+                'app_user.username',
+                'sales_order.status',
+                'sales_order.payment_status',
+            ],
+            $term,
+            $page,
+            $perPage,
+            $orderColumns[$orderBy],
+            $direction,
+            [
+                'joins' => $joins,
+                'filters' => $filters,
+                'select' => [
+                    'sales_order.*',
+                    'customer.customer_code',
+                    'customer.last_name',
+                    'customer.first_name AS customer_first_name',
+                    'customer.last_name AS customer_last_name',
+                    'app_user.username',
+                ],
+                'distinct' => true,
+                'count_column' => 'sales_order.id',
+                'clamp_page' => true,
+                'order_by_secondary' => 'sales_order.id',
+            ]
+        );
     }
 
     /**
@@ -486,51 +580,6 @@ class OrderService
         $statement->execute(['user_id' => $userId]);
 
         return $statement->fetchColumn() === 'MANAGER';
-    }
-
-    private function countOrders(?int $ownerId, string $term): int
-    {
-        $sql = 'SELECT COUNT(*)
-                FROM sales_order
-                INNER JOIN customer ON customer.id = sales_order.customer_id
-                INNER JOIN `user` AS app_user ON app_user.id = sales_order.user_id';
-        $conditions = [];
-        $parameters = [];
-        if ($ownerId !== null) {
-            $conditions[] = 'sales_order.user_id = :user_id';
-            $parameters['user_id'] = $ownerId;
-        }
-        if ($term !== '') {
-            $conditions[] = '(
-                sales_order.order_number LIKE :search_order
-                OR customer.customer_code LIKE :search_code
-                OR customer.first_name LIKE :search_first_name
-                OR customer.last_name LIKE :search_last_name
-                OR app_user.username LIKE :search_username
-                OR sales_order.status LIKE :search_status
-                OR sales_order.payment_status LIKE :search_payment_status
-            )';
-            $searchTerm = '%' . $term . '%';
-            $parameters['search_order'] = $searchTerm;
-            $parameters['search_code'] = $searchTerm;
-            $parameters['search_first_name'] = $searchTerm;
-            $parameters['search_last_name'] = $searchTerm;
-            $parameters['search_username'] = $searchTerm;
-            $parameters['search_status'] = $searchTerm;
-            $parameters['search_payment_status'] = $searchTerm;
-        }
-        if ($conditions !== []) {
-            $sql .= ' WHERE ' . implode(' AND ', $conditions);
-        }
-
-        $statement = $this->db->prepare($sql);
-        if ($statement === false) {
-            throw new RuntimeException('Impossible de compter les commandes.');
-        }
-
-        $statement->execute($parameters);
-
-        return (int) $statement->fetchColumn();
     }
 
     private function recordStatusHistory(

@@ -170,6 +170,10 @@ export function attachApiListPage(root, { fetchList, renderRows, emptyMessage })
     }
 
     form.addEventListener('submit', (event) => {
+        if (form.dataset.serverFiltersActive === '1') {
+            return;
+        }
+
         event.preventDefault();
         updateList({
             search: searchInput.value.trim(),

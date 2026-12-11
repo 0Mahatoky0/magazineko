@@ -56,15 +56,23 @@ class OrderServiceTest extends TestCase
                 (2, 1, 'CAH-001', 'Cahier', 8000, 12);"
         );
 
+        $listService = new ListService($this->db);
         $customerService = new CustomerService(
             new Customer($this->db),
-            new ListService($this->db)
+            $listService
         );
         $productService = new ProductService(
             new Product($this->db),
             new Category($this->db)
         );
-        $this->service = new OrderService($this->db, $customerService, $productService);
+        $this->service = new OrderService(
+            $this->db,
+            $customerService,
+            $productService,
+            null,
+            null,
+            $listService
+        );
     }
 
     public function testOrderAndItemsCanBeCreatedUpdatedAndDeletedWithoutStockChanges(): void
@@ -220,6 +228,60 @@ class OrderServiceTest extends TestCase
         self::assertSame(2, $managerSecondPage['page']);
         self::assertCount(1, $managerFirstPage['data']);
         self::assertCount(1, $managerSecondPage['data']);
+    }
+
+    public function testSearchOrdersCombinesStatusDateCategoryAndTextSearchFilters(): void
+    {
+        $this->db->exec(
+            "INSERT INTO category (id, name) VALUES (2, 'Accessoires');
+             INSERT INTO product (
+                id, category_id, sku, name, selling_price, stock_quantity
+             ) VALUES (3, 2, 'ACC-001', 'Trousse', 5000, 8);"
+        );
+
+        $matchingOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [['product_id' => '3', 'quantity' => '1']],
+        ], 1);
+        $wrongCategoryOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [['product_id' => '1', 'quantity' => '1']],
+        ], 1);
+        $wrongStatusOrderId = $this->service->createOrder([
+            'customer_id' => '1',
+            'items' => [['product_id' => '3', 'quantity' => '1']],
+        ], 1);
+
+        $update = $this->db->prepare(
+            'UPDATE sales_order SET status = :status, created_at = :created_at WHERE id = :id'
+        );
+        foreach ([
+            [$matchingOrderId, 'CONFIRMED', '2026-12-10 12:00:00'],
+            [$wrongCategoryOrderId, 'CONFIRMED', '2026-12-10 12:00:00'],
+            [$wrongStatusOrderId, 'CANCELLED', '2026-12-10 12:00:00'],
+        ] as [$id, $status, $createdAt]) {
+            $update->execute([
+                'id' => $id,
+                'status' => $status,
+                'created_at' => $createdAt,
+            ]);
+        }
+
+        $result = $this->service->searchOrders(
+            3,
+            'CMD-',
+            1,
+            10,
+            'created_at',
+            'DESC',
+            'CONFIRMED',
+            '2026-12-10',
+            '2026-12-10',
+            2
+        );
+
+        self::assertSame(1, $result['total']);
+        self::assertSame($matchingOrderId, (int) $result['data'][0]['id']);
     }
 
     public function testManagerCanSeeAllOrders(): void
