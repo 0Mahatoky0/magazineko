@@ -188,6 +188,7 @@ class OrderViewsTest extends TestCase
         self::assertStringContainsString('manager', $showHtml);
         self::assertStringContainsString('action="/orders/42/status"', $showHtml);
         self::assertStringContainsString('name="status"', $showHtml);
+        self::assertMatchesRegularExpression('/<option\s+value="PENDING"[^>]*selected/', $showHtml);
         self::assertStringNotContainsString('/orders/42/edit', $nonOwnerIndex);
         self::assertStringNotContainsString('/orders/42/delete', $nonOwnerIndex);
         self::assertStringNotContainsString('/orders/42/edit', $nonOwnerShow);

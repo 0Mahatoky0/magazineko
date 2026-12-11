@@ -232,6 +232,7 @@ class OrderController
             'current_user_id' => $userId,
             'is_manager' => $this->orderService->isManager($userId),
             'statuses' => OrderService::STATUSES,
+            'user_statuses' => OrderService::USER_STATUSES,
             'payment_statuses' => OrderService::PAYMENT_STATUSES,
             'payment_methods' => OrderService::PAYMENT_METHODS,
             'csrf_token' => Csrf::token(),
