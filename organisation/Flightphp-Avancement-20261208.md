@@ -94,9 +94,9 @@ Via la fonction `calculateTotal()`. Le total d'une commande est calculé en addi
 |---|---|---|---|
 | Tri par colonne sur l'ensemble des données (côté serveur) | [x] | 2026-12-10 | ETU004241 |
 | Recherche textuelle avec délai de déclenchement | [x] | 2026-12-11 | ETU004241 |
-| Filtres (statut, date, catégorie) | [ ] | … | … |
-| Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [ ] | … | … |
-| Message clair quand aucun résultat ne correspond | [ ] | … | … |
+| Filtres (statut, date, catégorie) | [x ] | 2026-12-11 | ETU004241 |
+| Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [ x] | 2026-12-11 | ETU004241 |
+| Message clair quand aucun résultat ne correspond | [x] | 2026-12-11 | ETU004241 |
 
 **Explication en 3 lignes : chemin d'un filtre depuis la page jusqu'à la requête SQL :**
 
