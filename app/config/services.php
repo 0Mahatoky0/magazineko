@@ -39,17 +39,10 @@ if (!is_dir($logDir)) {
     mkdir($logDir, 0775, true);
 }
 
-if ($config->isDebug()) {
-    Debugger::enable(Debugger::Development);
-} else {
-    Debugger::enable(Debugger::Production);
-}
+// Never expose Tracy BlueScreen / debug bar in HTTP responses (log-only production mode)
+Debugger::enable(Debugger::Production);
 Debugger::$logDirectory = $logDir;
 Debugger::$strictMode = true;
-
-if (Debugger::$showBar === true && PHP_SAPI !== 'cli' && class_exists(TracyExtensionLoader::class)) {
-    new TracyExtensionLoader($app);
-}
 
 // ---------------------------------------------------------------------------
 // Database (SimplePdo) — optional if driver is empty
@@ -148,16 +141,23 @@ $app->map('render', function (string $template, array $data = []) use (
 
     $flash = $container->create(Flash::class);
 
-    $data['flash_messages'] = $flash->consumeMessages();
-    $data['flash_errors'] = $flash->consumeErrors();
-    $data['flash_old'] = $flash->consumeOld();
+    if (!array_key_exists('flash_messages', $data)) {
+        $data['flash_messages'] = $flash->consumeMessages();
+    }
+    if (!array_key_exists('flash_errors', $data)) {
+        $data['flash_errors'] = $flash->consumeErrors();
+    }
+    if (!array_key_exists('flash_old', $data)) {
+        $data['flash_old'] = $flash->consumeOld();
+    }
 
     $app->response()->write($twig->render($template, $data));
 });
 $app->registerContainerHandler(function ($class, $params) use ($container) {
     return $container->create($class, $params);
 });
-
+$requestPath = parse_url(Flight::request()->url, PHP_URL_PATH) ?: '/';
+$twig->addGlobal('app_path', $requestPath);
 // Helper for non-route code: $app->make(SomeClass::class)
 $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);

@@ -3,18 +3,13 @@
 {% block title %}Inscription - Magazineko{% endblock %}
 
 {% block content %}
+ 
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
             <h1>Créer un compte</h1>
             <p>Rejoignez l'équipe Magazineko.</p>
         </div>
-
-        {% for msg in flash_messages|default([]) %}
-            <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}">
-                {{ msg.message }}
-            </div>
-        {% endfor %}
 
         {% if error is defined and error %}
             <div class="alert alert-danger">

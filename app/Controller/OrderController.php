@@ -205,6 +205,7 @@ class OrderController
             $this->flash->error($e->getMessage());
             $this->app->redirect('/orders/create');
         } catch (PDOException $e) {
+            error_log('[OrderController::store] ' . $e->getMessage());
             $this->flash->setOld($this->formValues($data));
             $this->flash->error('Erreur lors de la création de la commande.');
             $this->app->redirect('/orders/create');
@@ -271,6 +272,7 @@ class OrderController
         } catch (InvalidArgumentException $e) {
             $this->app->redirect('/orders/' . $orderId);
         } catch (PDOException $e) {
+            error_log('[OrderController::changeStatus] ' . $e->getMessage());
             $this->flash->error('Erreur lors de la modification du statut de la commande.');
             $this->app->redirect('/orders/' . $orderId);
         }
@@ -310,6 +312,7 @@ class OrderController
         } catch (InvalidArgumentException $e) {
             $this->app->redirect('/orders/' . $orderId);
         } catch (PDOException $e) {
+            error_log('[OrderController::cancel] ' . $e->getMessage());
             $this->flash->error('Erreur lors de l’annulation de la commande.');
             $this->app->redirect('/orders/' . $orderId);
         }
@@ -369,6 +372,7 @@ class OrderController
             $this->flash->error($e->getMessage());
             $this->app->redirect('/orders/' . $orderId . '/edit');
         } catch (PDOException $e) {
+            error_log('[OrderController::update] ' . $e->getMessage());
             $this->flash->setOld($this->formValues($data, $order));
             $this->flash->error('Erreur lors de la modification de la commande.');
             $this->app->redirect('/orders/' . $orderId . '/edit');
@@ -398,9 +402,8 @@ class OrderController
         } catch (InvalidArgumentException $e) {
             $this->app->redirect('/orders');
         } catch (PDOException $e) {
-            $this->flash->error(
-                'Cette commande ne peut pas être supprimée car elle possède des mouvements de stock associés.'
-            );
+            error_log('[OrderController::delete] ' . $e->getMessage());
+            $this->flash->error('Erreur lors de la suppression de la commande.');
             $this->app->redirect('/orders');
         }
     }

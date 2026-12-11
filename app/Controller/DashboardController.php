@@ -35,15 +35,30 @@ class DashboardController
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
+        $ordersCount = 0;
+        $pendingOrdersCount = 0;
+        $revenue = 0.0;
+        $paidRevenue = 0.0;
+
+        try {
+            $ordersCount = $this->dashboardService->getOrdersCount($dateFrom, $dateTo);
+            $pendingOrdersCount = $this->dashboardService->getOrdersCount($dateFrom, $dateTo, 'PENDING');
+            $revenue = $this->dashboardService->getRevenue($dateFrom, $dateTo, false);
+            $paidRevenue = $this->dashboardService->getRevenue($dateFrom, $dateTo, true);
+        } catch (Throwable $e) {
+            error_log('[DashboardController::index] ' . $e->getMessage());
+            $this->flash->error('Impossible de charger les indicateurs du tableau de bord pour le moment.');
+        }
+
         Flight::render('dashboard.twig', [
             'username' => $session->get('username'),
             'csrf_token' => Csrf::token(),
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
-            'orders_count' => $this->dashboardService->getOrdersCount($dateFrom, $dateTo),
-            'pending_orders_count' => $this->dashboardService->getOrdersCount($dateFrom, $dateTo, 'PENDING'),
-            'revenue' => $this->dashboardService->getRevenue($dateFrom, $dateTo, false),
-            'paid_revenue' => $this->dashboardService->getRevenue($dateFrom, $dateTo, true),
+            'orders_count' => $ordersCount,
+            'pending_orders_count' => $pendingOrdersCount,
+            'revenue' => $revenue,
+            'paid_revenue' => $paidRevenue,
             'csp_nonce' => Flight::app()->get('csp_nonce'),
         ]);
     }
@@ -55,7 +70,7 @@ class DashboardController
         Flight::redirect('/dashboard');
     }
 
-    private function sanitizeDate(mixed $value): ?string
+    private function sanitizeDate(mixed $value)
     {
         if (!is_string($value)) { {
                 return null;
@@ -107,7 +122,8 @@ class DashboardController
                 'paid_revenue' => array_column($series, 'paid_revenue'),
                 'series' => $series,
             ]);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            error_log('[DashboardController::evolution] ' . $e->getMessage());
             $this->jsonError('Erreur lors du calcul des données d\'évolution.', 500);
         }
     }

@@ -3,14 +3,11 @@
 {% block title %}Détails du client - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
     <h1>Détails du client</h1>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     <p><strong>Code :</strong> {{ customer.customer_code|e }}</p>
     <p><strong>Nom :</strong> {{ customer.last_name|e }}</p>
@@ -36,24 +33,5 @@
             Supprimer
         </button>
     </form>
-
-    <script>
-    document.getElementById('customerDeleteForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('customerDeleteBtn');
-        if (btn?.disabled) {
-            e.preventDefault();
-            return;
-        }
-        const confirmMsg = this.getAttribute('data-confirm');
-        if (confirmMsg && !window.confirm(confirmMsg)) {
-            e.preventDefault();
-            return;
-        }
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Suppression...';
-        }
-    });
-    </script>
 
 {% endblock %}

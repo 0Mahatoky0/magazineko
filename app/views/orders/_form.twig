@@ -1,9 +1,3 @@
-{% for msg in flash_messages|default([]) %}
-    <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-        {{ msg.message|e }}
-    </div>
-{% endfor %}
-
 {% for error in errors|default([]) %}
     <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
 {% endfor %}
@@ -224,8 +218,6 @@
 
 <script{% if csp_nonce is defined and csp_nonce %} nonce="{{ csp_nonce|e('html_attr') }}"{% endif %}>
     (function () {
-        var form = document.getElementById('orderForm');
-        var submitBtn = document.getElementById('orderSubmitBtn');
         var container = document.getElementById('order-items');
         var template = document.getElementById('order-item-template');
         var addButton = document.getElementById('add-order-item');
@@ -261,19 +253,5 @@
             nextIndex += 1;
             container.appendChild(row);
         });
-
-        if (form && submitBtn) {
-            form.addEventListener('submit', function (e) {
-                if (!this.checkValidity()) {
-                    return;
-                }
-                if (submitBtn.disabled) {
-                    e.preventDefault();
-                    return;
-                }
-                submitBtn.disabled = true;
-                submitBtn.textContent = 'Enregistrement...';
-            });
-        }
     })();
 </script>

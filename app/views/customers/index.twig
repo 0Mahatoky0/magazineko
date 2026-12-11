@@ -3,6 +3,7 @@
 {% block title %}Clients - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
     <h1>Gestion des clients</h1>
 
@@ -12,11 +13,7 @@
         <a href="/customers/create">Ajouter un client</a>
     </p>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     <section
         id="customer-list"
@@ -54,13 +51,24 @@
 
         <p id="customer-list-status" role="status" aria-live="polite"></p>
 
-        <p id="customer-empty-state" {% if customers is not empty %}hidden{% endif %}>
-            {% if search is not empty %}
-                Aucun client ne correspond à « {{ search|e }} ».
-            {% else %}
-                Aucun client enregistré pour le moment.
-            {% endif %}
-        </p>
+        {% if search is not empty %}
+            {% set emptyTitle = 'Aucun client ne correspond à « ' ~ search ~ ' ».' %}
+            {% set emptyHint = 'Vérifiez l’orthographe ou réinitialisez la recherche pour afficher tous les clients.' %}
+        {% else %}
+            {% set emptyTitle = 'Aucun client enregistré pour le moment.' %}
+            {% set emptyHint = 'Ajoutez un client pour enregistrer de nouvelles commandes.' %}
+        {% endif %}
+        {% include 'partials/empty_state.twig' with {
+            empty_id: 'customer-empty-state',
+            is_hidden: customers is not empty,
+            empty_title: emptyTitle,
+            empty_hint: emptyHint,
+            reset_url: '/customers',
+            reset_label: 'Réinitialiser la recherche',
+            show_reset: search is not empty,
+            create_url: '/customers/create',
+            create_label: 'Ajouter un client'
+        } %}
 
         <table
             id="customer-table"

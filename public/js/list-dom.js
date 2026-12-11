@@ -54,6 +54,10 @@ export function createPostForm(action, csrfToken, label, confirmMessage = '') {
 }
 
 export function attachConfirmActions(root) {
+    if (document.documentElement.dataset.uiFeedbackReady === '1') {
+        return;
+    }
+
     root.addEventListener('submit', (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) {

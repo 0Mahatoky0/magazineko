@@ -3,16 +3,13 @@
 {% block title %}Ajouter une catégorie - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
     <h1>Ajouter une catégorie</h1>
 
     <a href="/categories">Retour à la liste</a>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     {% for error in errors|default([]) %}
         <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
@@ -54,20 +51,5 @@
 
         <button type="submit" id="categoryCreateBtn">Enregistrer la catégorie</button>
     </form>
-
-    <script>
-    document.getElementById('categoryCreateForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('categoryCreateBtn');
-        if (!btn || !this.checkValidity()) {
-            return;
-        }
-        if (btn.disabled) {
-            e.preventDefault();
-            return;
-        }
-        btn.disabled = true;
-        btn.textContent = 'Enregistrement...';
-    });
-    </script>
 
 {% endblock %}

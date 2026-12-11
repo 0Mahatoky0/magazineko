@@ -76,7 +76,9 @@ export function attachApiListPage(root, { fetchList, renderRows, emptyMessage })
 
         status.textContent = 'Chargement…';
         root.setAttribute('aria-busy', 'true');
+        const originalSubmitText = submitButton.textContent;
         submitButton.disabled = true;
+        submitButton.textContent = 'En cours...';
 
         try {
             const result = await fetchList({
@@ -108,9 +110,27 @@ export function attachApiListPage(root, { fetchList, renderRows, emptyMessage })
             const hasRows = result.data.length > 0;
             table.hidden = !hasRows;
             emptyState.hidden = hasRows;
-            emptyState.textContent = result.total === 0 && search !== ''
+            const isSearchEmpty = result.total === 0 && search !== '';
+            const titleText = isSearchEmpty
                 ? `Aucun résultat ne correspond à « ${search} ».`
                 : emptyMessage;
+            const hintText = isSearchEmpty
+                ? 'Vérifiez votre saisie ou réinitialisez la recherche pour afficher tous les éléments.'
+                : 'Créez un nouvel élément pour commencer.';
+            const titleEl = emptyState.querySelector('[data-empty-title]');
+            const hintEl = emptyState.querySelector('[data-empty-hint]');
+            const resetEl = emptyState.querySelector('[data-empty-reset]');
+            if (titleEl) {
+                titleEl.textContent = titleText;
+                if (hintEl) {
+                    hintEl.textContent = hintText;
+                }
+                if (resetEl) {
+                    resetEl.hidden = !isSearchEmpty;
+                }
+            } else {
+                emptyState.textContent = titleText;
+            }
             clearLink.hidden = search === '';
             info.textContent = `${result.total} élément(s) — page ${result.page} sur ${result.last_page}`;
             navigation.hidden = result.last_page <= 1;
@@ -165,6 +185,7 @@ export function attachApiListPage(root, { fetchList, renderRows, emptyMessage })
                 activeRequest = undefined;
                 root.removeAttribute('aria-busy');
                 submitButton.disabled = false;
+                submitButton.textContent = originalSubmitText;
             }
         }
     }

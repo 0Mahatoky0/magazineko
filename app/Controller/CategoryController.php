@@ -127,7 +127,12 @@ class CategoryController
             Flight::redirect('/categories/create');
             return;
         } catch (PDOException $e) {
-            Flight::halt(500, 'Une erreur est survenue lors de la création de la catégorie.');
+            error_log('[CategoryController::store] ' . $e->getMessage());
+            $this->flash->setOld($this->getCategoryOldValues());
+            $this->flash->error('Une erreur technique est survenue lors de la création de la catégorie.');
+
+            Flight::redirect('/categories/create');
+            return;
         }
     }
 
@@ -172,7 +177,12 @@ class CategoryController
             Flight::redirect("/categories/{$id}/edit");
             return;
         } catch (PDOException $e) {
-            Flight::halt(500, 'Une erreur est survenue lors de la modification de la catégorie.');
+            error_log('[CategoryController::update] ' . $e->getMessage());
+            $this->flash->setOld($this->getCategoryOldValues());
+            $this->flash->error('Une erreur technique est survenue lors de la modification de la catégorie.');
+
+            Flight::redirect("/categories/{$id}/edit");
+            return;
         }
     }
 
@@ -210,7 +220,11 @@ class CategoryController
                 'error' => $e->getMessage()
             ]);
         } catch (PDOException $e) {
-            Flight::halt(500, 'Une erreur est survenue lors de la suppression de la catégorie.');
+            error_log('[CategoryController::delete] ' . $e->getMessage());
+            $this->flash->error('Une erreur technique est survenue lors de la suppression de la catégorie.');
+
+            Flight::redirect('/categories');
+            return;
         }
     }
 

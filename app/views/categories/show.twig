@@ -3,14 +3,11 @@
 {% block title %}Détails de la catégorie - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
     <h1>Détails de la catégorie</h1>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     <p><strong>Nom :</strong> {{ category.name|e }}</p>
     <p><strong>Description :</strong> {{ category.description|default('-')|e }}</p>
@@ -31,24 +28,5 @@
             Supprimer
         </button>
     </form>
-
-    <script>
-    document.getElementById('categoryDeleteForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('categoryDeleteBtn');
-        if (btn?.disabled) {
-            e.preventDefault();
-            return;
-        }
-        const confirmMsg = this.getAttribute('data-confirm');
-        if (confirmMsg && !window.confirm(confirmMsg)) {
-            e.preventDefault();
-            return;
-        }
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Suppression...';
-        }
-    });
-    </script>
 
 {% endblock %}

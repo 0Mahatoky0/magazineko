@@ -3,19 +3,13 @@
 {% block title %}Connexion - Magazineko{% endblock %}
 
 {% block content %}
+ 
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
             <h1>Bienvenue sur Magazineko</h1>
             <p>Connectez-vous à votre espace de travail.</p>
         </div>
-
-        {# Messages Flash #}
-        {% for flash in flash_messages|default([]) %}
-            <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
-                {{ flash.message }}
-            </div>
-        {% endfor %}
 
         <form action="/login" method="POST" id="loginForm">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -58,19 +52,4 @@
         </div>
     </div>
 </div>
-
-<script>
-document.getElementById('loginForm')?.addEventListener('submit', function (e) {
-    const btn = document.getElementById('loginSubmitBtn');
-    if (!btn || !this.checkValidity()) {
-        return;
-    }
-    if (btn.disabled) {
-        e.preventDefault();
-        return;
-    }
-    btn.disabled = true;
-    btn.textContent = 'Connexion en cours...';
-});
-</script>
 {% endblock %}
