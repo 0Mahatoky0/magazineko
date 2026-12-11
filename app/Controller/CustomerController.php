@@ -130,6 +130,7 @@ class CustomerController
             Flight::redirect('/customers/create');
             return;
         } catch (PDOException $e) {
+            error_log('[CustomerController::store] ' . $e->getMessage());
             $this->flash->setOld($this->getCustomerOldValues());
             $this->flash->error('Impossible d’enregistrer ce client.');
 
@@ -204,6 +205,7 @@ class CustomerController
             Flight::redirect('/customers/' . (int) $id . '/edit');
             return;
         } catch (PDOException $e) {
+            error_log('[CustomerController::update] ' . $e->getMessage());
             $this->flash->setOld($this->getCustomerOldValues());
             $this->flash->error('Impossible de modifier ce client.');
 
@@ -233,8 +235,9 @@ class CustomerController
             Flight::redirect('/customers');
             return;
         } catch (PDOException $e) {
+            error_log('[CustomerController::delete] ' . $e->getMessage());
             $this->flash->error(
-                'Ce client ne peut pas être supprimé car il est associé à une commande.'
+                'Une erreur technique est survenue lors de la suppression du client.'
             );
 
             Flight::redirect('/customers');

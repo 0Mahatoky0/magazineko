@@ -3,15 +3,12 @@
 {% block title %}Détails du produit - Magazineko{% endblock %}
 
 {% block content %}
+ 
     <h1>{{ product.name|e }}</h1>
 
     <a href="/products">Retour aux produits</a>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     <dl>
         <dt>SKU</dt>
@@ -47,19 +44,4 @@
             {{ product.is_active ? 'Désactiver' : 'Activer' }}
         </button>
     </form>
-
-    <script>
-    document.getElementById('productStatusForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('productStatusBtn');
-        if (!btn) {
-            return;
-        }
-        if (btn.disabled) {
-            e.preventDefault();
-            return;
-        }
-        btn.disabled = true;
-        btn.textContent = 'Traitement...';
-    });
-    </script>
 {% endblock %}

@@ -1,0 +1,54 @@
+{% set labels = {
+    'dashboard': 'Dashboard',
+    'orders': 'Commandes',
+    'products': 'Produits',
+    'categories': 'Catégories',
+    'customers': 'Clients',
+    'create': 'Créer',
+    'edit': 'Modifier'
+} %}
+
+{% if breadcrumbs is defined and breadcrumbs|length > 0 %}
+    {% set items = breadcrumbs %}
+{% else %}
+    {% set path = app_path|default('')|trim('/') %}
+    {% set segments = path ? path|split('/') : [] %}
+    {% set items = [] %}
+    {% set acc = '' %}
+
+    {% if segments|length > 0 and segments[0] != 'dashboard' %}
+        {% set items = items|merge([{'label': 'Dashboard', 'url': '/dashboard'}]) %}
+    {% endif %}
+
+    {% for seg in segments %}
+        {% set acc = acc ~ '/' ~ seg %}
+        {% if labels[seg] is defined %}
+            {% set seg_label = labels[seg] %}
+        {% elseif seg matches '/^\\d+$/' %}
+            {% set seg_label = '#' ~ seg %}
+        {% else %}
+            {% set seg_label = seg|capitalize %}
+        {% endif %}
+
+        {% set items = items|merge([{
+            'label': seg_label,
+            'url': loop.last ? null : acc
+        }]) %}
+    {% endfor %}
+{% endif %}
+
+{% if items|length > 0 %}
+<nav aria-label="Fil d'Ariane" class="breadcrumb-nav">
+    <ol class="breadcrumb">
+        {% for item in items %}
+            {% if loop.last or item.url is empty %}
+                <li class="breadcrumb-item active" aria-current="page">{{ item.label }}</li>
+            {% else %}
+                <li class="breadcrumb-item">
+                    <a href="{{ item.url }}">{{ item.label }}</a>
+                </li>
+            {% endif %}
+        {% endfor %}
+    </ol>
+</nav>
+{% endif %}

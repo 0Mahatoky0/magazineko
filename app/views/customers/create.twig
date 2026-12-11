@@ -3,16 +3,13 @@
 {% block title %}Ajouter un client - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
     <h1>Ajouter un client</h1>
 
     <a href="/customers">Retour à la liste</a>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     {% for error in errors|default([]) %}
         <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
@@ -105,20 +102,5 @@
         <button type="submit" id="customerCreateBtn">Enregistrer le client</button>
 
     </form>
-
-    <script>
-    document.getElementById('customerCreateForm')?.addEventListener('submit', function (e) {
-        const btn = document.getElementById('customerCreateBtn');
-        if (!btn || !this.checkValidity()) {
-            return;
-        }
-        if (btn.disabled) {
-            e.preventDefault();
-            return;
-        }
-        btn.disabled = true;
-        btn.textContent = 'Enregistrement...';
-    });
-    </script>
 
 {% endblock %}

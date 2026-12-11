@@ -3,15 +3,10 @@
 {% block title %}Ajouter un produit - Magazineko{% endblock %}
 
 {% block content %}
+ 
 <h1>Ajouter un produit</h1>
 
 <a href="/products">Retour aux produits</a>
-
-{% for msg in flash_messages|default([]) %}
-    <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-        {{ msg.message|e }}
-    </div>
-{% endfor %}
 
 {% if errors is not empty %}
     <ul style="color: #dc2626;">
@@ -176,19 +171,4 @@
 
     <button type="submit" id="productCreateBtn">Enregistrer le produit</button>
 </form>
-
-<script>
-document.getElementById('productCreateForm')?.addEventListener('submit', function (e) {
-    const btn = document.getElementById('productCreateBtn');
-    if (!btn || !this.checkValidity()) {
-        return;
-    }
-    if (btn.disabled) {
-        e.preventDefault();
-        return;
-    }
-    btn.disabled = true;
-    btn.textContent = 'Enregistrement...';
-});
-</script>
 {% endblock %}

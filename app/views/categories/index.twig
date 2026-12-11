@@ -3,6 +3,7 @@
 {% block title %}Catégories - Magazineko{% endblock %}
 
 {% block content %}
+ 
     {% set search = search|default('') %}
     {% set pagination = pagination|default({
         total: categories|length,
@@ -19,11 +20,7 @@
         <a href="/categories/create">Ajouter une catégorie</a>
     </p>
 
-    {% for msg in flash_messages|default([]) %}
-        <div class="alert alert-{{ msg.type == 'error' ? 'danger' : msg.type }}" role="alert">
-            {{ msg.message|e }}
-        </div>
-    {% endfor %}
+     
 
     {% if error|default(null) %}
         <p role="alert" style="color: #dc2626;">{{ error|e }}</p>
@@ -67,13 +64,24 @@
 
         <p role="status" aria-live="polite" data-list-status></p>
 
-        <p data-list-empty {% if categories is not empty %}hidden{% endif %}>
-            {% if search is not empty %}
-                Aucun résultat ne correspond à « {{ search|e }} ».
-            {% else %}
-                Aucune catégorie enregistrée pour le moment.
-            {% endif %}
-        </p>
+        {% if search is not empty %}
+            {% set emptyTitle = 'Aucun résultat ne correspond à « ' ~ search ~ ' ».' %}
+            {% set emptyHint = 'Vérifiez votre saisie ou réinitialisez la recherche pour afficher toutes les catégories.' %}
+        {% else %}
+            {% set emptyTitle = 'Aucune catégorie enregistrée pour le moment.' %}
+            {% set emptyHint = 'Créez une première catégorie pour classer vos produits.' %}
+        {% endif %}
+        {% include 'partials/empty_state.twig' with {
+            is_api_list: true,
+            is_hidden: categories is not empty,
+            empty_title: emptyTitle,
+            empty_hint: emptyHint,
+            reset_url: '/categories',
+            reset_label: 'Réinitialiser la recherche',
+            show_reset: search is not empty,
+            create_url: '/categories/create',
+            create_label: 'Ajouter une catégorie'
+        } %}
 
         <table
             data-list-table

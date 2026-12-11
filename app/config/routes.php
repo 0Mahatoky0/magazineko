@@ -75,6 +75,16 @@ $router->group('', function (Router $router) use ($auth) {
 }, [SecurityHeadersMiddleware::class]);
 
 
+$dashboardController = Flight::make(DashboardController::class);
+
+$router->group('', function (Router $router) use ($dashboardController) {
+    $router->get('/dashboard', [$dashboardController, 'index']);
+    $router->get('/api/dashboard/evolution', [$dashboardController, 'evolution']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+]);
+
 $router->group('', function (Router $router) {
     $router->get('/dashboard', [
         DashboardController::class,

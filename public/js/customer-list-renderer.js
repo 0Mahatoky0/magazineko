@@ -90,9 +90,27 @@ export function renderCustomerPagination(
 
     table.hidden = !hasCustomers;
     emptyState.hidden = hasCustomers;
-    emptyState.textContent = search !== ''
+    const isSearchEmpty = search !== '';
+    const titleText = isSearchEmpty
         ? `Aucun client ne correspond à « ${search} ».`
         : 'Aucun client enregistré pour le moment.';
+    const hintText = isSearchEmpty
+        ? 'Vérifiez l’orthographe ou réinitialisez la recherche pour afficher tous les clients.'
+        : 'Ajoutez un nouveau client pour enregistrer de nouvelles commandes.';
+    const titleEl = emptyState.querySelector('[data-empty-title]');
+    const hintEl = emptyState.querySelector('[data-empty-hint]');
+    const resetEl = emptyState.querySelector('[data-empty-reset]');
+    if (titleEl) {
+        titleEl.textContent = titleText;
+        if (hintEl) {
+            hintEl.textContent = hintText;
+        }
+        if (resetEl) {
+            resetEl.hidden = !isSearchEmpty;
+        }
+    } else {
+        emptyState.textContent = titleText;
+    }
     clearLink.hidden = search === '';
 
     info.textContent = `${pagination.total} client(s) — page ${pagination.page} sur ${pagination.last_page}`;

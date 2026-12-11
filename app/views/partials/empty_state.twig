@@ -1,0 +1,32 @@
+<div
+    class="empty-state"
+    role="status"
+    {% if empty_id is defined and empty_id %} id="{{ empty_id }}"{% endif %}
+    {% if is_api_list|default(false) %} data-list-empty{% endif %}
+    {% if is_hidden|default(false) %} hidden{% endif %}
+>
+    <p class="empty-state-title">
+        <strong data-empty-title>{{ empty_title|default('Aucun résultat trouvé.') }}</strong>
+    </p>
+    <p class="empty-state-hint" data-empty-hint>
+        {{ empty_hint|default('Modifiez vos critères ou réinitialisez les filtres pour afficher les données.') }}
+    </p>
+    {% if (reset_url is defined and reset_url) or (create_url is defined and create_url) %}
+        <p class="empty-state-actions">
+            {% if reset_url is defined and reset_url %}
+                <a
+                    href="{{ reset_url }}"
+                    class="empty-state-reset"
+                    data-empty-reset
+                    {% if not (show_reset|default(true)) %} hidden{% endif %}
+                >{{ reset_label|default('Réinitialiser les filtres') }}</a>
+            {% endif %}
+            {% if create_url is defined and create_url %}
+                <a
+                    href="{{ create_url }}"
+                    class="empty-state-create"
+                >{{ create_label|default('Créer un élément') }}</a>
+            {% endif %}
+        </p>
+    {% endif %}
+</div>

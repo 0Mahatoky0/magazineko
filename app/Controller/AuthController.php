@@ -8,6 +8,8 @@ use App\Service\Flash;
 use App\Service\ValidationException;
 use Exception;
 use Flight;
+use PDOException;
+use Throwable;
 
 class AuthController
 {
@@ -74,7 +76,25 @@ class AuthController
 
             Flight::redirect('/dashboard');
             return;
+        } catch (PDOException $e) {
+            error_log('[AuthController::authenticate] ' . $e->getMessage());
+            $this->flash->error('Une erreur technique est survenue lors de la connexion. Veuillez réessayer.');
+            $this->flash->setOld([
+                'identifier' => $identifier,
+            ]);
+
+            Flight::redirect('/login');
+            return;
         } catch (Exception $e) {
+            $this->flash->setOld([
+                'identifier' => $identifier,
+            ]);
+
+            Flight::redirect('/login');
+            return;
+        } catch (Throwable $e) {
+            error_log('[AuthController::authenticate] ' . $e->getMessage());
+            $this->flash->error('Une erreur technique est survenue lors de la connexion. Veuillez réessayer.');
             $this->flash->setOld([
                 'identifier' => $identifier,
             ]);
@@ -123,7 +143,19 @@ class AuthController
         } catch (ValidationException $e) {
             Flight::redirect('/register');
             return;
+        } catch (PDOException $e) {
+            error_log('[AuthController::store] ' . $e->getMessage());
+            $this->flash->setOld($this->getRegisterOldValues());
+            $this->flash->error('Une erreur technique est survenue lors de la création du compte. Veuillez réessayer.');
+            Flight::redirect('/register');
+            return;
         } catch (Exception $e) {
+            Flight::redirect('/register');
+            return;
+        } catch (Throwable $e) {
+            error_log('[AuthController::store] ' . $e->getMessage());
+            $this->flash->setOld($this->getRegisterOldValues());
+            $this->flash->error('Une erreur technique est survenue lors de la création du compte. Veuillez réessayer.');
             Flight::redirect('/register');
             return;
         }

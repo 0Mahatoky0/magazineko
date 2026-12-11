@@ -1,17 +1,11 @@
-
 {% extends "layouts/base.twig" %}
 
 {% block title %}Dashboard - Magazineko{% endblock %}
 
 {% block content %}
+ 
 
 <h1>Dashboard</h1>
-
-{% for flash in flash_messages %}
-    <div class="alert alert-{{ flash.type == 'error' ? 'danger' : flash.type }}">
-        {{ flash.message }}
-    </div>
-{% endfor %}
 
 <p>
     Bienvenue,
@@ -22,6 +16,63 @@
 
 <p><a href="/orders">Gérer les commandes</a></p>
 
+<form method="GET" action="/dashboard" id="dashboard-filter-form">
+    <label for="date_from">Du</label>
+    <input
+        id="date_from"
+        type="date"
+        name="date_from"
+        value="{{ date_from|default('') }}"
+    >
+
+    <label for="date_to">Au</label>
+    <input
+        id="date_to"
+        type="date"
+        name="date_to"
+        value="{{ date_to|default('') }}"
+    >
+
+    <button type="submit">Filtrer</button>
+    <a href="/dashboard">Réinitialiser</a>
+</form>
+
+<div>
+    <p>Nombre de commandes</p>
+    <h2>{{ orders_count }}</h2>
+</div>
+
+<div>
+    <p>Commandes en attente</p>
+    <h2>{{ pending_orders_count }}</h2>
+</div>
+
+<div>
+    <p>Chiffre d'affaires</p>
+    <h2>{{ revenue|number_format(0, ',', ' ') }} Ar</h2>
+    <p>Encaissé : {{ paid_revenue|number_format(0, ',', ' ') }} Ar</p>
+</div>
+
+<section>
+    <h2>Évolution journalière</h2>
+
+    <div>
+        <label for="chart-metric">Afficher :</label>
+        <select id="chart-metric">
+            <option value="revenue">Chiffre d'affaires (Ar)</option>
+            <option value="orders_count">Nombre de commandes</option>
+        </select>
+    </div>
+
+    <p id="evolution-status" class="loading-status" role="status" aria-live="polite" hidden>
+        Chargement des statistiques...
+    </p>
+
+    <div id="evolution-chart-container" style="position: relative; max-width: 900px; height: 360px;">
+        <canvas id="evolutionChart"></canvas>
+    </div>
+</section>
+
 <form action="/logout" method="POST">
     <input
         type="hidden"
@@ -31,5 +82,8 @@
 
     <button type="submit">Se déconnecter</button>
 </form>
+
+<script src="/assets/js/chart.umd.min.js" nonce="{{ csp_nonce }}"></script>
+<script src="/assets/js/dashboard.js" nonce="{{ csp_nonce }}"></script>
 
 {% endblock %}

@@ -62,8 +62,8 @@ error_reporting(E_ALL);
 $app->set('flight.base_url', $config->baseUrl());
 $app->set('flight.case_sensitive', false);
 $app->set('flight.log_errors', true);
-// Let Tracy handle errors when debug is on
-$app->set('flight.handle_errors', $config->isDebug() === false);
+// Always handle errors via Flight's generic error handler so technical traces are never leaked
+$app->set('flight.handle_errors', true);
 $app->set('flight.views.path', __DIR__ . $ds . '..' . $ds . 'views');
 $app->set('flight.views.extension', '.twig');
 $app->set('flight.content_length', false);
@@ -99,6 +99,51 @@ $app->map('notFound', function () use ($app) {
         'url' => $request->url,
         'csp_nonce' => $app->get('csp_nonce'),
     ]);
+});
+
+$app->map('error', function (\Throwable $e) use ($app) {
+    error_log(sprintf(
+        '[Magazineko] Uncaught %s: %s in %s:%d%s%s',
+        get_class($e),
+        $e->getMessage(),
+        $e->getFile(),
+        $e->getLine(),
+        PHP_EOL,
+        $e->getTraceAsString()
+    ));
+
+    $request = $app->request();
+    $path = parse_url((string) $request->url, PHP_URL_PATH) ?: '/';
+    $accept = (string) ($request->getHeader('Accept') ?? '');
+    $wantsJson = strpos($path, '/api/') === 0
+        || (stripos($accept, 'application/json') !== false && stripos($accept, 'text/html') === false);
+
+    $genericMessage = 'Une erreur technique inattendue est survenue. Veuillez réessayer plus tard.';
+
+    if ($wantsJson) {
+        $app->response()->clearBody();
+        $app->json([
+            'success' => false,
+            'error' => $genericMessage,
+        ], 500);
+        return;
+    }
+
+    $app->response()
+        ->clearBody()
+        ->status(500);
+
+    try {
+        $app->render('errors/500.twig', [
+            'csp_nonce' => $app->get('csp_nonce'),
+        ]);
+    } catch (\Throwable $renderError) {
+        error_log('[Magazineko] Error rendering 500 view: ' . $renderError->getMessage());
+        $app->response()
+            ->clearBody()
+            ->status(500)
+            ->write('<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Erreur 500</title></head><body><h1>Une erreur est survenue</h1><p>' . $genericMessage . '</p></body></html>');
+    }
 });
 
 $app->start();

@@ -47,7 +47,9 @@ if (root) {
 
         status.textContent = 'Chargement des clients…';
         root.setAttribute('aria-busy', 'true');
+        const originalSubmitText = submitButton.textContent;
         submitButton.disabled = true;
+        submitButton.textContent = 'En cours...';
 
         try {
             const result = await fetchCustomers({
@@ -100,6 +102,7 @@ if (root) {
                 activeRequest = undefined;
                 root.removeAttribute('aria-busy');
                 submitButton.disabled = false;
+                submitButton.textContent = originalSubmitText;
             }
         }
     }
