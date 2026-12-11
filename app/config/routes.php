@@ -204,3 +204,17 @@ $router->group('', function (Router $router) use ($productController) {
     SecurityHeadersMiddleware::class,
     AuthMiddleware::class
 ]);
+
+// --- Profil (connecté uniquement) ---
+$profilController = $app->make(\App\Controller\ProfilController::class);
+
+$router->group('', function (Router $router) use ($profilController) {
+    $router->get('/profil', [$profilController, 'index']);
+    $router->get('/profil/edit', [$profilController, 'edit']);
+    $router->post('/profil/edit', [$profilController, 'updateProfil']);
+    $router->get('/profil/password', [$profilController, 'editPassword']);
+    $router->post('/profil/password', [$profilController, 'changePassword']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class
+]);

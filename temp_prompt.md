@@ -1,0 +1,35 @@
+# objectif : 
+- [ ] Modification du nom et de l'e-mail
+- [ ] Changement de mot de passe avec saisie de l'ancien
+- [ ] Aucun champ « rôle » accepté dans une requête de profil
+- [ ] Test réalisé pour vérifier que le rôle ne peut pas être modifié depuis le profil
+
+# etape :
+- creer 
+  - ProfilController
+    - updateProfil(data)
+    - changePassword(data)
+      - verifier passwordCourante
+        - si valdie :
+          - set new password 
+          - save lastPassword dans l' historique password
+        - si non :
+          - retourner erreur avec message , mdp inconrect
+  - profilService
+    - updateProfil(data)
+    - changePassword(data)
+  - profilRepository
+    - updateProfil(data)
+    - changePassword(data)
+    - saveInHistoryPassword(data)
+  - 
+- affichage profil :
+    - views/profils/index.twing
+      - afficher les informations du profil
+      - bouton modifier profil
+    - views/profils/edit.twing
+      - bouton changer mot de passe
+    - views/profils/edit-password.twing
+      - formulaire pour changer le mot de passe
+      - champs : passwordCourante, newPassword, confirmNewPassword
+      - bouton submit
