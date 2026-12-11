@@ -1,4 +1,4 @@
-import { attachConfirmActions } from './list-dom.js';
+import { attachConfirmActions, updateListUrl } from './list-dom.js';
 
 function listPageUrl(baseUrl, route, page, search, orderBy, direction) {
     const base = new URL(baseUrl || '/', document.baseURI);
@@ -148,6 +148,12 @@ export function attachApiListPage(root, { fetchList, renderRows, emptyMessage })
             searchInput.value = search;
             orderByInput.value = orderBy;
             directionInput.value = direction;
+            updateListUrl({
+                page: result.page,
+                search,
+                orderBy,
+                direction,
+            });
             status.textContent = '';
         } catch (error) {
             if (error.name !== 'AbortError') {

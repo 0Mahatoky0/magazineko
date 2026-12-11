@@ -1,5 +1,5 @@
 import { fetchCustomers } from './api-lists.js';
-import { attachConfirmActions } from './list-dom.js';
+import { attachConfirmActions, updateListUrl } from './list-dom.js';
 import {
     renderCustomerPagination,
     renderCustomerRows,
@@ -83,6 +83,12 @@ if (root) {
             searchInput.value = search;
             orderByInput.value = orderBy;
             directionInput.value = direction;
+            updateListUrl({
+                page: result.page,
+                search,
+                orderBy,
+                direction,
+            });
             status.textContent = '';
         } catch (error) {
             if (error.name !== 'AbortError') {
