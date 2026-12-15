@@ -25,6 +25,8 @@ use Tracy\Debugger;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use App\Service\Flash;
+use App\Service\PasswordResetMailerInterface;
+use App\Service\SimulatedPasswordResetMailer;
 
 // Runway loads config.php then services.php for config:get/set. No Engine yet.
 if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
@@ -101,12 +103,19 @@ $app->map('session', function () use ($session) {
 // ---------------------------------------------------------------------------
 $container = new Dice();
 
+$passwordResetMailer = new SimulatedPasswordResetMailer(
+    $logDir . $ds . 'password_resets.log',
+    $logDir . $ds . 'password_resets.json'
+);
+
 // Critical: reuse the same Engine instance; do not construct a new one
 $substitutions = [
     Engine::class => $app,
     Config::class => $config,
     Environment::class => $twig,
     Session::class => $session,
+    PasswordResetMailerInterface::class => $passwordResetMailer,
+    SimulatedPasswordResetMailer::class => $passwordResetMailer,
 ];
 
 if ($db instanceof SimplePdo) {
@@ -123,6 +132,14 @@ $container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
 $container = $container->addRule(
     Flash::class,
+    ['shared' => true]
+);
+$container = $container->addRule(
+    PasswordResetMailerInterface::class,
+    ['shared' => true]
+);
+$container = $container->addRule(
+    SimulatedPasswordResetMailer::class,
     ['shared' => true]
 );
 if ($db instanceof SimplePdo) {

@@ -101,7 +101,8 @@ run_sql_file "${MIGRATIONS_DIR}/shema.sql"
 for schema_file in \
     "20261208110000_create_sales_orders.sql" \
     "20261209180600_create_order_status_history.sql" \
-    "20261211110701_migration_mot_de_passe.sql"
+    "20261211110701_migration_mot_de_passe.sql" \
+    "20261215103000_create_password_resets.sql"
 do
     if [[ -f "${MIGRATIONS_DIR}/${schema_file}" ]]; then
         echo "-> Application de ${schema_file}..."

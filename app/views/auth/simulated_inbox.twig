@@ -1,0 +1,99 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Boîte mail simulée (dev) - Magazineko{% endblock %}
+
+{% block content %}
+<style nonce="{{ csp_nonce }}">
+    .inbox-card {
+        max-width: 720px;
+    }
+    .inbox-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    .inbox-item {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 14px;
+        background: #f8fafc;
+    }
+    .inbox-meta {
+        font-size: 0.9rem;
+        color: #475569;
+        margin: 0 0 10px;
+        line-height: 1.5;
+    }
+    .inbox-link-btn {
+        display: inline-block;
+        width: auto;
+        padding: 10px 16px;
+        text-align: center;
+    }
+    .btn-secondary {
+        width: auto;
+        padding: 10px 14px;
+        background: #e2e8f0;
+        color: #1e293b;
+        font-size: 14px;
+    }
+    .btn-secondary:hover {
+        background: #cbd5e1;
+    }
+</style>
+
+<div class="auth-container">
+    <div class="auth-card inbox-card">
+        <div class="auth-header">
+            <h1>Boîte mail simulée</h1>
+            <p>Emails de réinitialisation générés en environnement de développement.</p>
+        </div>
+
+        <div class="inbox-actions">
+            <a href="{{ base_url|default('/') }}forgot-password">← Retour à la demande</a>
+
+            {% if emails|length > 0 %}
+                <form action="{{ base_url|default('/') }}dev/emails/clear" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                    <button type="submit" class="btn btn-secondary">Vider la boîte</button>
+                </form>
+            {% endif %}
+        </div>
+
+        {% if emails|length == 0 %}
+            <div class="empty-state">
+                <p class="empty-state-title"><strong>Aucun email simulé pour le moment.</strong></p>
+                <p class="empty-state-hint">
+                    Faites une demande sur « Mot de passe oublié » avec un compte actif pour voir apparaître le lien ici.
+                </p>
+            </div>
+        {% else %}
+            {% for mail in emails %}
+                <div class="inbox-item">
+                    <p class="inbox-meta">
+                        <strong>À :</strong> {{ mail.to }}<br>
+                        <strong>Sujet :</strong> {{ mail.subject }}<br>
+                        <strong>Envoyé le :</strong> {{ mail.sent_at }}<br>
+                        <strong>Expire le :</strong> {{ mail.expires_at }}
+                    </p>
+                    <p>
+                        Bonjour {{ mail.first_name|default('') }},<br>
+                        Cliquez ci-dessous pour définir votre nouveau mot de passe :
+                    </p>
+                    <a href="{{ mail.reset_url }}" class="btn btn-primary inbox-link-btn">
+                        Réinitialiser le mot de passe
+                    </a>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="auth-footer">
+            <p><a href="{{ base_url|default('/') }}login">Retour à la connexion</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

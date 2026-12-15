@@ -9,6 +9,7 @@
  */
 
 use App\Controller\AuthController;
+use App\Controller\PasswordResetController;
 use App\Controller\Api\CategoryControllerApi;
 use App\Controller\Api\CustomerControllerApi;
 use App\Controller\Api\OrderControllerApi;
@@ -64,7 +65,6 @@ $router->group('/api', function (Router $router) {
 $auth = $app->make(AuthController::class);
 
 $router->group('', function (Router $router) use ($auth) {
-
     $router->get('/login', [$auth, 'login']);
     $router->post('/login', [$auth, 'authenticate']);
 
@@ -72,6 +72,13 @@ $router->group('', function (Router $router) use ($auth) {
     $router->post('/register', [$auth, 'store']);
 
     $router->post('/logout', [$auth, 'logout']);
+
+    $router->get('/forgot-password', [PasswordResetController::class, 'showForgotForm']);
+    $router->post('/forgot-password', [PasswordResetController::class, 'handleForgotForm']);
+    $router->get('/reset-password', [PasswordResetController::class, 'showResetForm']);
+    $router->post('/reset-password', [PasswordResetController::class, 'handleResetForm']);
+    $router->get('/dev/emails', [PasswordResetController::class, 'showSimulatedInbox']);
+    $router->post('/dev/emails/clear', [PasswordResetController::class, 'clearSimulatedInbox']);
 }, [SecurityHeadersMiddleware::class]);
 
 

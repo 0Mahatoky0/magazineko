@@ -3,14 +3,15 @@
 namespace App\Service;
 
 use Flight;
+use flight\Session;
 
 class Csrf
 {
     private const SESSION_KEY = 'csrf_token';
 
-    public static function token(): string
+    public static function token(?Session $session = null): string
     {
-        $session = Flight::session();
+        $session = $session ?? Flight::session();
         $token = $session->get(self::SESSION_KEY);
 
         if (!is_string($token) || $token === '') {
@@ -21,9 +22,9 @@ class Csrf
         return $token;
     }
 
-    public static function verify(?string $token): bool
+    public static function verify(?string $token, ?Session $session = null): bool
     {
-        $session = Flight::session();
+        $session = $session ?? Flight::session();
         $sessionToken = $session->get(self::SESSION_KEY);
 
         $isValid = is_string($token)
