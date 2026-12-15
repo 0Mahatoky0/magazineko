@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Model\AuditLog;
 use App\Model\Customer;
 use InvalidArgumentException;
 use PDO;
@@ -21,6 +22,7 @@ class CustomerService
     private ListService $listService;
     private ?PDO $db;
     private ?Flash $flash;
+    private AuditLog $auditModel;
 
     public function __construct(
         Customer $customerModel,
@@ -32,6 +34,9 @@ class CustomerService
         $this->listService = $listService;
         $this->db = $db;
         $this->flash = $flash;
+        if ($db !== null) {
+            $this->auditModel = new AuditLog($db);
+        }
     }
 
     /**
@@ -144,6 +149,12 @@ class CustomerService
             $deleted = $this->customerModel->deleteDefinitve($id);
             if ($deleted) {
                 $this->flash?->success('Client supprimé définitivement avec succès.');
+                $this->auditModel->save([
+                    'user_id' => null,
+                    'action' => 'delete_definitive',
+                    'table_name' => 'customer',
+                    'record_id' => $id,
+                ]);
             }
 
             return $deleted;
