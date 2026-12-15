@@ -15,3 +15,6 @@ INSERT INTO user (
     'User',
     1
 );
+
+
+SELECT * FROM customer WHERE id = 'CUST-0000098';

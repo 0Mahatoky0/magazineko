@@ -214,47 +214,57 @@ class CustomerController
         }
     }
 
+    private function currentRoleId(): ?int
+    {
+        $roleId = filter_var(Flight::session()->get('role_id'), FILTER_VALIDATE_INT);
+
+        if ($roleId === false || $roleId <= 0) {
+            return null;
+        }
+
+        return $roleId;
+    }
+
     /**
      * Suppression d'un client.
      */
-   public function delete($id)
-{
-    if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
-        $this->flash->error('Votre session a expiré. Veuillez réessayer.');
-        Flight::redirect('/customers');
-        return;
-    }
-
-    try {
-        $roleId = $_SESSION['role_id'] ?? null;
-
-        if ((int) $roleId === 1) {
-            $this->customerService->deleteDefinitive((int) $id);
-        } else {
-            $this->customerService->deleteCustomer((int) $id);
+    public function delete($id)
+    {
+        if (!Csrf::verify($_POST['csrf_token'] ?? null)) {
+            $this->flash->error('Votre session a expiré. Veuillez réessayer.');
+            Flight::redirect('/customers');
+            return;
         }
 
-        Flight::redirect('/customers');
-        return;
-    } catch (InvalidArgumentException $e) {
-        $this->flash->error($e->getMessage());
-        Flight::redirect('/customers');
-        return;
-    } catch (PDOException $e) {
-        error_log('[CustomerController::delete] ' . $e->getMessage());
-        $this->flash->error(
-            'Une erreur technique est survenue lors de la suppression du client.'
-        );
-        Flight::redirect('/customers');
-        return;
-    } catch (\Throwable $e) {
-        error_log('[CustomerController::delete] ' . $e->getMessage());
-        $this->flash->error('Impossible de supprimer ce client.');
-        Flight::redirect('/customers');
-        return;
-    }
-}
+        try {
+            $roleId = $this->currentRoleId();
 
+            if ($roleId === 1) {
+                $this->customerService->deleteDefinitive((int) $id);
+            } else {
+                $this->customerService->deleteCustomer((int) $id);
+            }
+
+            Flight::redirect('/customers');
+            return;
+        } catch (InvalidArgumentException $e) {
+            $this->flash->error($e->getMessage());
+            Flight::redirect('/customers');
+            return;
+        } catch (PDOException $e) {
+            error_log('[CustomerController::delete] ' . $e->getMessage());
+            $this->flash->error(
+                'Une erreur technique est survenue lors de la suppression du client.'
+            );
+            Flight::redirect('/customers');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[CustomerController::delete] ' . $e->getMessage());
+            $this->flash->error('Impossible de supprimer ce client.');
+            Flight::redirect('/customers');
+            return;
+        }
+    }
     /**
      * @return array<string, string>
      */
