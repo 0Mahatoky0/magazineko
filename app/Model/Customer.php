@@ -16,7 +16,7 @@ class Customer
     public function findAll(): array
     {
         $query = $this->db->query(
-            'SELECT * FROM customer ORDER BY last_name ASC, first_name ASC'
+            'SELECT * FROM customer ORDER BY last_name ASC, first_name ASC WHERE delete_at IS NULL'
         );
 
         return $query->fetchAll(PDO::FETCH_ASSOC);
@@ -93,7 +93,7 @@ class Customer
     public function delete(int $id): bool
     {
         $query = $this->db->prepare(
-            'DELETE FROM customer WHERE id = :id'
+            'UPDATE customer SET delete_at = datetime(\'now\') WHERE id = :id'
         );
 
         $query->execute(['id' => $id]);
