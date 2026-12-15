@@ -18,6 +18,114 @@ class ListService
     }
 
     /**
+     * Recherche des lignes avec des filtres supplémentaires.
+     *
+     * Formats acceptés dans $filters :
+     * - ['column' => 'deleted_at', 'operator' => 'IS NULL']
+     * - ['column' => 'deleted_at', 'value' => null]          -> équivalent à IS NULL
+     * - ['column' => 'status', 'operator' => '=', 'value' => 'ACTIVE']
+     * - ['column' => 'status', 'value' => 'ACTIVE']          -> opérateur '=' par défaut
+     * - ['column' => 'role_id', 'value' => [1, 2]]           -> génère IN (...)
+     *
+     * @param string[] $searchableColumns
+     * @param array<int, array{column: string, operator?: string, value?: string|int|null|array<int, string|int>}> $filters
+     * @param array{
+     *     joins?: array<int, array{table: string, left: string, right: string, alias?: string}>,
+     *     filters?: array<int, array{column: string, operator: string, value: string|int|null}>,
+     *     select?: array<int, string>,
+     *     distinct?: bool,
+     *     count_column?: string,
+     *     clamp_page?: bool,
+     *     order_by_secondary?: string
+     * } $options
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchWithFilter(
+        string $table,
+        array $searchableColumns,
+        array $filters = [],
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $orderDirection = 'ASC',
+        array $options = []
+    ): array {
+        $normalizedFilters = $options['filters'] ?? [];
+
+        foreach ($filters as $filter) {
+            if (!isset($filter['column']) || !is_string($filter['column'])) {
+                throw new InvalidArgumentException('La colonne du filtre est obligatoire.');
+            }
+
+            $operator = isset($filter['operator'])
+                ? strtoupper(trim((string) $filter['operator']))
+                : null;
+            $hasValue = array_key_exists('value', $filter);
+            $value = $hasValue ? $filter['value'] : null;
+
+            if ($operator === 'IS NULL' || $operator === 'IS NOT NULL' || ($operator === null && $hasValue && $value === null)) {
+                $normalizedFilters[] = [
+                    'column' => $filter['column'],
+                    'operator' => $operator ?? 'IS NULL',
+                    'value' => null,
+                ];
+                continue;
+            }
+
+            if (is_array($value)) {
+                if ($value === []) {
+                    throw new InvalidArgumentException('La liste des valeurs du filtre IN ne peut pas être vide.');
+                }
+
+                $columnRef = $this->validateColumnReference($filter['column']);
+                $placeholders = [];
+                foreach (array_values($value) as $item) {
+                    if (!is_int($item) && !is_string($item)) {
+                        throw new InvalidArgumentException('Valeur de filtre IN invalide.');
+                    }
+                    $placeholders[] = is_int($item)
+                        ? (string) $item
+                        : $this->db->quote($item);
+                }
+
+                // Si tu préfères tout passer en paramètres préparés, garde des filtres scalaires via search().
+                foreach (array_values($value) as $item) {
+                    $normalizedFilters[] = [
+                        'column' => $filter['column'],
+                        'operator' => '=',
+                        'value' => $item,
+                    ];
+                }
+                continue;
+            }
+
+            if (!is_string($value) && !is_int($value)) {
+                throw new InvalidArgumentException('Valeur de filtre invalide.');
+            }
+
+            $normalizedFilters[] = [
+                'column' => $filter['column'],
+                'operator' => $operator ?? '=',
+                'value' => $value,
+            ];
+        }
+
+        $options['filters'] = $normalizedFilters;
+
+        return $this->search(
+            $table,
+            $searchableColumns,
+            $term,
+            $page,
+            $perPage,
+            $orderBy,
+            $orderDirection,
+            $options
+        );
+    }
+
+    /**
      * Recherche des lignes dans une table et retourne une page de résultats.
      *
      * @param string[] $searchableColumns
@@ -25,7 +133,7 @@ class ListService
      * @param string $orderDirection Sens de tri: ASC ou DESC.
      * @param array{
      *     joins?: array<int, array{table: string, left: string, right: string, alias?: string}>,
-     *     filters?: array<int, array{column: string, operator: string, value: string|int}>,
+     *     filters?: array<int, array{column: string, operator: string, value: string|int|null}>,
      *     select?: array<int, string>,
      *     distinct?: bool,
      *     count_column?: string,
@@ -99,14 +207,23 @@ class ListService
         }
         foreach ($options['filters'] ?? [] as $index => $filter) {
             $column = $this->validateColumnReference($filter['column']);
-            $operator = $filter['operator'];
+            $operator = strtoupper(trim($filter['operator']));
+            if (in_array($operator, ['IS NULL', 'IS NOT NULL'], true)) {
+                $conditions[] = $column . ' ' . $operator;
+                continue;
+            }
             if (!in_array($operator, ['=', '>=', '<=', '>', '<'], true)) {
                 throw new InvalidArgumentException('Opérateur de filtre invalide.');
             }
 
+            $value = $filter['value'] ?? null;
+            if (!is_int($value) && !is_string($value)) {
+                throw new InvalidArgumentException('Valeur de filtre invalide.');
+            }
+
             $parameter = 'filter_' . $index;
             $conditions[] = $column . ' ' . $operator . ' :' . $parameter;
-            $parameters[$parameter] = $filter['value'];
+            $parameters[$parameter] = $value;
         }
 
         $where = $conditions === []

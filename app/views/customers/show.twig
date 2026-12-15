@@ -34,4 +34,19 @@
         </button>
     </form>
 
+    {% if is_admin|default(false) %}
+        <form
+            action="/customers/{{ customer.id|e('html_attr') }}/force-delete"
+            method="POST"
+            data-confirm="Supprimer définitivement ce client ? Cette action est irréversible."
+            id="customerForceDeleteForm"
+        >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+            <input type="hidden" name="redirect_to" value="/customers">
+            <button type="submit" id="customerForceDeleteBtn">
+                Supprimer définitivement
+            </button>
+        </form>
+    {% endif %}
+
 {% endblock %}

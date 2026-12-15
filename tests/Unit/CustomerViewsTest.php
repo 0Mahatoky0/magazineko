@@ -155,4 +155,84 @@ class CustomerViewsTest extends TestCase
         $this->assertStringContainsString('href="/customers"', $html);
         $this->assertStringContainsString('id="customer-table-body"', $html);
     }
+
+    public function testIndexShowsTrashLinkOnlyForAdmin(): void
+    {
+        $baseData = [
+            'customers' => [],
+            'pagination' => [
+                'total' => 0,
+                'page' => 1,
+                'per_page' => 10,
+                'last_page' => 1,
+            ],
+            'search' => '',
+            'order_by' => 'last_name',
+            'order_direction' => 'ASC',
+            'csrf_token' => 'test-token',
+        ];
+
+        $userHtml = $this->twig->render('customers/index.twig', $baseData + ['is_admin' => false]);
+        $this->assertStringNotContainsString('/customers/trash', $userHtml);
+
+        $adminHtml = $this->twig->render('customers/index.twig', $baseData + ['is_admin' => true]);
+        $this->assertStringContainsString('/customers/trash', $adminHtml);
+    }
+
+    public function testShowViewDisplaysForceDeleteFormOnlyForAdmin(): void
+    {
+        $customer = [
+            'id' => 12,
+            'customer_code' => 'CLI-00012',
+            'last_name' => 'Rabe',
+            'first_name' => 'Ada',
+            'phone' => '',
+            'email' => 'ada@example.test',
+            'address' => '',
+            'created_at' => '2026-12-08 09:00:00',
+            'updated_at' => '2026-12-08 09:00:00',
+        ];
+
+        $userHtml = $this->twig->render('customers/show.twig', [
+            'customer' => $customer,
+            'csrf_token' => 'test-token',
+            'is_admin' => false,
+        ]);
+        $this->assertStringNotContainsString('/customers/12/force-delete', $userHtml);
+
+        $adminHtml = $this->twig->render('customers/show.twig', [
+            'customer' => $customer,
+            'csrf_token' => 'test-token',
+            'is_admin' => true,
+        ]);
+        $this->assertStringContainsString('/customers/12/force-delete', $adminHtml);
+        $this->assertStringContainsString('Supprimer définitivement', $adminHtml);
+    }
+
+    public function testTrashViewDisplaysRestoreAndForceDeleteForms(): void
+    {
+        $html = $this->twig->render('customers/trash.twig', [
+            'customers' => [[
+                'id' => 12,
+                'customer_code' => 'CLI-00012',
+                'last_name' => 'Rabe',
+                'first_name' => 'Ada',
+                'email' => 'ada@example.test',
+                'delete_at' => '2026-12-15 09:00:00',
+            ]],
+            'pagination' => [
+                'total' => 1,
+                'page' => 1,
+                'per_page' => 10,
+                'last_page' => 1,
+            ],
+            'search' => '',
+            'csrf_token' => 'test-token',
+        ]);
+
+        $this->assertStringContainsString('/customers/12/restore', $html);
+        $this->assertStringContainsString('/customers/12/force-delete', $html);
+        $this->assertStringContainsString('Restaurer', $html);
+        $this->assertStringContainsString('Supprimer définitivement', $html);
+    }
 }

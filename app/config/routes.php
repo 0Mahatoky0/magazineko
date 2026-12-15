@@ -141,6 +141,18 @@ $router->group('', function (Router $router) {
 $customerController = $app->make(CustomerController::class);
 
 $router->group('', function (Router $router) use ($customerController) {
+    $router->get('/customers/trash', [$customerController, 'trash']);
+    $router->post('/customers/@id:[0-9]+/restore', [$customerController, 'restore']);
+    $router->post('/customers/@id:[0-9]+/force-delete', [$customerController, 'forceDelete']);
+}, [
+    SecurityHeadersMiddleware::class,
+    AuthMiddleware::class,
+    static function (array $params = []) {
+        (new RoleMiddleware(['ADMIN']))->before($params);
+    },
+]);
+
+$router->group('', function (Router $router) use ($customerController) {
 
     $router->get('/customers', [
         $customerController,
