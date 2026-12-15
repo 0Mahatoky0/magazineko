@@ -27,14 +27,16 @@ class ApiListControllerTest extends TestCase
                 last_name TEXT,
                 phone TEXT,
                 email TEXT,
-                address TEXT
+                address TEXT,
+                delete_at DATE DEFAULT NULL
             )'
         );
         $db->exec(
-            "INSERT INTO customer (customer_code, first_name, last_name)
-             VALUES ('CLI-00001', 'Alice', 'Rabe'),
-                    ('CLI-00002', 'Alain', 'Rasoanaivo'),
-                    ('CLI-00003', 'Bera', 'Andry')"
+            "INSERT INTO customer (customer_code, first_name, last_name, delete_at)
+             VALUES ('CLI-00001', 'Alice', 'Rabe', NULL),
+                    ('CLI-00002', 'Alain', 'Rasoanaivo', NULL),
+                    ('CLI-00003', 'Bera', 'Andry', NULL),
+                    ('CLI-00004', 'Albert', 'Supprime', '2026-12-15 08:00:00')"
         );
 
         $app = $this->createApp([

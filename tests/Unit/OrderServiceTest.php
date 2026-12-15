@@ -507,7 +507,8 @@ class OrderServiceTest extends TestCase
                 id INTEGER PRIMARY KEY,
                 customer_code TEXT NOT NULL,
                 first_name TEXT NOT NULL,
-                last_name TEXT NOT NULL
+                last_name TEXT NOT NULL,
+                delete_at DATE DEFAULT NULL
              );
              CREATE TABLE category (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
              CREATE TABLE product (

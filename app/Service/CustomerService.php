@@ -50,7 +50,7 @@ class CustomerService
             $orderBy = 'last_name';
         }
 
-        return $this->listService->search(
+        return $this->listService->searchWithFilter(
             'customer',
             [
                 'customer_code',
@@ -60,6 +60,12 @@ class CustomerService
                 'email',
                 'address',
             ],
+            [
+                [
+                    'column' => 'delete_at',
+                    'operator' => 'IS NULL',
+                ],
+            ],
             $term,
             $page,
             $perPage,
@@ -68,25 +74,128 @@ class CustomerService
         );
     }
 
-    public function deleteDefinitive(int $id): bool
-    {
-        if ($id <= 0) {
-            throw new InvalidArgumentException(
-                'Identifiant client invalide.'
-            );
+    /**
+     * Recherche les clients supprimés logiquement (corbeille administrateur).
+     *
+     * @return array{data: array<int, array<string, mixed>>, total: int, page: int, per_page: int, last_page: int}
+     */
+    public function searchDeletedCustomers(
+        string $term = '',
+        int $page = 1,
+        int $perPage = 10,
+        ?string $orderBy = null,
+        string $direction = 'ASC'
+    ): array {
+        if (!in_array($orderBy, self::SORTABLE_COLUMNS, true)) {
+            $orderBy = 'last_name';
         }
 
-        if (!$this->customerModel->findById($id)) {
-            throw new InvalidArgumentException(
-                'Ce client n’existe pas.'
-            );
-        }
-
-        return $this->customerModel->deleteDefinitve($id);
+        return $this->listService->searchWithFilter(
+            'customer',
+            [
+                'customer_code',
+                'first_name',
+                'last_name',
+                'phone',
+                'email',
+                'address',
+            ],
+            [
+                [
+                    'column' => 'delete_at',
+                    'operator' => 'IS NOT NULL',
+                ],
+            ],
+            $term,
+            $page,
+            $perPage,
+            $orderBy,
+            $direction
+        );
     }
 
     /**
-     * Récupère tous les clients.
+     * Supprime définitivement un client (action réservée à l’administrateur).
+     */
+    public function deleteDefinitive(int $id): bool
+    {
+        if ($id <= 0) {
+            $message = 'Identifiant client invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
+        }
+
+        if (!$this->customerModel->findById($id, true)) {
+            $message = 'Ce client n’existe pas.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
+        }
+
+        if ($this->customerModel->hasOrders($id)) {
+            $friendly = 'Ce client ne peut pas être supprimé définitivement car il est associé à une ou plusieurs commandes.';
+            $this->flash?->error($friendly);
+
+            throw new InvalidArgumentException($friendly);
+        }
+
+        try {
+            $deleted = $this->customerModel->deleteDefinitve($id);
+            if ($deleted) {
+                $this->flash?->success('Client supprimé définitivement avec succès.');
+            }
+
+            return $deleted;
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            if (
+                $e->getCode() === '23000'
+                || stripos($message, 'FOREIGN KEY constraint failed') !== false
+                || stripos($message, 'Cannot delete or update a parent row') !== false
+            ) {
+                $friendly = 'Ce client ne peut pas être supprimé définitivement car il est associé à une ou plusieurs commandes.';
+                $this->flash?->error($friendly);
+
+                throw new InvalidArgumentException($friendly);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Restaure un client supprimé logiquement.
+     */
+    public function restoreCustomer(int $id): bool
+    {
+        if ($id <= 0) {
+            $message = 'Identifiant client invalide.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
+        }
+
+        $customer = $this->customerModel->findById($id, true);
+        if (!$customer || empty($customer['delete_at'])) {
+            $message = 'Ce client n’est pas dans la corbeille.';
+            $this->flash?->error($message);
+
+            throw new InvalidArgumentException($message);
+        }
+
+        $restored = $this->customerModel->restore($id);
+        if ($restored) {
+            $this->flash?->success('Client restauré avec succès.');
+        }
+
+        return $restored;
+    }
+
+    /**
+     * Récupère tous les clients actifs.
+     *
+     * @return array<int, array<string, mixed>>
      */
     public function getAllCustomers(): array
     {
@@ -95,8 +204,10 @@ class CustomerService
 
     /**
      * Récupère un client par son identifiant.
+     *
+     * @return array<string, mixed>|null
      */
-    public function getCustomerById(int $id): ?array
+    public function getCustomerById(int $id, bool $includeDeleted = false): ?array
     {
         if ($id <= 0) {
             throw new InvalidArgumentException(
@@ -104,12 +215,13 @@ class CustomerService
             );
         }
 
-        return $this->customerModel->findById($id);
+        return $this->customerModel->findById($id, $includeDeleted);
     }
 
     /**
      * Crée un nouveau client.
      *
+     * @param array<string, mixed> $data
      * @throws ValidationException
      * @throws InvalidArgumentException
      */
@@ -144,6 +256,7 @@ class CustomerService
     /**
      * Modifie un client existant.
      *
+     * @param array<string, mixed> $data
      * @throws ValidationException
      * @throws InvalidArgumentException
      */
@@ -236,6 +349,8 @@ class CustomerService
     /**
      * Valide et normalise les données du formulaire.
      *
+     * @param array<string, mixed> $data
+     * @return array<string, string>
      * @throws ValidationException
      */
     private function validateAndNormalize(array $data, ?int $ignoreId = null): array
@@ -279,7 +394,7 @@ class CustomerService
      */
     private function generateCustomerCode(): string
     {
-        $customers = $this->customerModel->findAll();
+        $customers = $this->customerModel->findAll(true);
 
         $lastNumber = 0;
 

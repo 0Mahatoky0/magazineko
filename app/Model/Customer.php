@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Model;
 
 use PDO;
+use PDOException;
 
 class Customer
 {
@@ -13,28 +16,46 @@ class Customer
         $this->db = $db;
     }
 
-    public function findAll(): array
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function findAll(bool $includeDeleted = false): array
     {
-        $query = $this->db->query(
-            'SELECT * FROM customer ORDER BY last_name ASC, first_name ASC WHERE delete_at IS NULL'
-        );
+        $sql = 'SELECT * FROM customer';
+        if (!$includeDeleted) {
+            $sql .= ' WHERE delete_at IS NULL';
+        }
+        $sql .= ' ORDER BY last_name ASC, first_name ASC';
+
+        $query = $this->db->query($sql);
+        if ($query === false) {
+            return [];
+        }
 
         return $query->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function findById(int $id): ?array
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findById(int $id, bool $includeDeleted = false): ?array
     {
-        $query = $this->db->prepare(
-            'SELECT * FROM customer WHERE id = :id'
-        );
+        $sql = 'SELECT * FROM customer WHERE id = :id';
+        if (!$includeDeleted) {
+            $sql .= ' AND delete_at IS NULL';
+        }
 
+        $query = $this->db->prepare($sql);
         $query->execute(['id' => $id]);
 
         $customer = $query->fetch(PDO::FETCH_ASSOC);
 
-        return $customer ?: null;
+        return is_array($customer) ? $customer : null;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function create(array $data): int
     {
         $query = $this->db->prepare(
@@ -67,6 +88,9 @@ class Customer
         return (int) $this->db->lastInsertId();
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function update(int $id, array $data): bool
     {
         $query = $this->db->prepare(
@@ -77,7 +101,7 @@ class Customer
                 email = :email,
                 address = :address,
                 updated_at = datetime(\'now\')
-            WHERE id = :id'
+            WHERE id = :id AND delete_at IS NULL'
         );
 
         return $query->execute([
@@ -93,12 +117,41 @@ class Customer
     public function delete(int $id): bool
     {
         $query = $this->db->prepare(
-            'UPDATE customer SET delete_at = datetime(\'now\') WHERE id = :id'
+            'UPDATE customer SET delete_at = datetime(\'now\') WHERE id = :id AND delete_at IS NULL'
         );
 
         $query->execute(['id' => $id]);
 
         return $query->rowCount() > 0;
+    }
+
+    public function restore(int $id): bool
+    {
+        $query = $this->db->prepare(
+            'UPDATE customer SET delete_at = NULL WHERE id = :id AND delete_at IS NOT NULL'
+        );
+
+        $query->execute(['id' => $id]);
+
+        return $query->rowCount() > 0;
+    }
+
+    public function hasOrders(int $id): bool
+    {
+        try {
+            $query = $this->db->prepare(
+                'SELECT 1 FROM sales_order WHERE customer_id = :id LIMIT 1'
+            );
+            $query->execute(['id' => $id]);
+
+            return $query->fetchColumn() !== false;
+        } catch (PDOException $e) {
+            if (stripos($e->getMessage(), 'no such table') !== false) {
+                return false;
+            }
+
+            throw $e;
+        }
     }
 
     public function deleteDefinitve(int $id): bool

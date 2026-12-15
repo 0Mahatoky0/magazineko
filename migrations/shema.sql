@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS customer (
     email TEXT,
     address TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    delete_at DATE DEFAULT NULL
 );
 -- =========================================================
 -- 4. CATEGORIES

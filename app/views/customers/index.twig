@@ -11,6 +11,10 @@
         <a href="/dashboard">Dashboard</a>
         |
         <a href="/customers/create">Ajouter un client</a>
+        {% if is_admin|default(false) %}
+            |
+            <a href="/customers/trash">Corbeille</a>
+        {% endif %}
     </p>
 
      

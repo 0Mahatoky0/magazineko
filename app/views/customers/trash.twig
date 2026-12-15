@@ -1,0 +1,107 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Corbeille des clients - Magazineko{% endblock %}
+
+{% block content %}
+
+    <h1>Corbeille des clients</h1>
+
+    <p>
+        <a href="/customers">Retour aux clients actifs</a>
+    </p>
+
+    <form action="/customers/trash" method="GET">
+        <label for="customer-trash-search">Rechercher dans la corbeille</label>
+        <input
+            id="customer-trash-search"
+            type="search"
+            name="search"
+            value="{{ search|e('html_attr') }}"
+        >
+        <button type="submit">Rechercher</button>
+        {% if search is not empty %}
+            <a href="/customers/trash">Effacer</a>
+        {% endif %}
+    </form>
+
+    {% if customers is empty %}
+        {% if search is not empty %}
+            {% set emptyTitle = 'Aucun client supprimé ne correspond à « ' ~ search ~ ' ».' %}
+            {% set emptyHint = 'Vérifiez l’orthographe ou réinitialisez la recherche.' %}
+        {% else %}
+            {% set emptyTitle = 'La corbeille des clients est vide.' %}
+            {% set emptyHint = 'Les clients supprimés normalement apparaîtront ici pour restauration ou suppression définitive.' %}
+        {% endif %}
+        {% include 'partials/empty_state.twig' with {
+            empty_id: 'customer-trash-empty-state',
+            is_hidden: false,
+            empty_title: emptyTitle,
+            empty_hint: emptyHint,
+            reset_url: '/customers/trash',
+            reset_label: 'Réinitialiser la recherche',
+            show_reset: search is not empty
+        } %}
+    {% else %}
+        <table border="1" cellpadding="8" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Nom</th>
+                    <th>Prénom</th>
+                    <th>Email</th>
+                    <th>Supprimé le</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                    <tr>
+                        <td>{{ customer.customer_code|e }}</td>
+                        <td>{{ customer.last_name|e }}</td>
+                        <td>{{ customer.first_name|e }}</td>
+                        <td>{{ customer.email|default('-')|e }}</td>
+                        <td>{{ customer.delete_at|e }}</td>
+                        <td>
+                            <form
+                                action="/customers/{{ customer.id|e('html_attr') }}/restore"
+                                method="POST"
+                                style="display:inline"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                <button type="submit">Restaurer</button>
+                            </form>
+
+                            <form
+                                action="/customers/{{ customer.id|e('html_attr') }}/force-delete"
+                                method="POST"
+                                style="display:inline"
+                                data-confirm="Supprimer définitivement ce client ? Cette action est irréversible."
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token|e('html_attr') }}">
+                                <input type="hidden" name="redirect_to" value="/customers/trash">
+                                <button type="submit">Supprimer définitivement</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p>
+            {{ pagination.total }} client(s) supprimé(s) —
+            page {{ pagination.page }} sur {{ pagination.last_page }}
+        </p>
+
+        {% if pagination.last_page > 1 %}
+            <nav aria-label="Pagination de la corbeille des clients">
+                {% if pagination.page > 1 %}
+                    <a href="/customers/trash?page={{ pagination.page - 1 }}&amp;search={{ search|url_encode }}">Précédent</a>
+                {% endif %}
+                {% if pagination.page < pagination.last_page %}
+                    <a href="/customers/trash?page={{ pagination.page + 1 }}&amp;search={{ search|url_encode }}">Suivant</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+
+{% endblock %}

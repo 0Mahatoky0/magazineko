@@ -129,12 +129,14 @@ Le ListService cree le requete vers la base de donne en fonction des data recus.
 - [x] Champ `deleted_at` présent sur les entités concernées
 - [x] La suppression normale remplit `deleted_at` au lieu d'effacer la ligne
 - [x] Les listes et les recherches ignorent les lignes supprimées
-- [ ] Suppression définitive réservée à l'administrateur
-- [ ] Règle appliquée aux données liées (blocage, cascade ou autre) documentée
+- [x] Suppression définitive réservée à l'administrateur
+- [x] Règle appliquée aux données liées (blocage, cascade ou autre) documentée
 
 **Règle choisie pour les données liées et justification :**
 
-…
+*(Appliqué à l'entité `customer` — colonne `delete_at`)*
+- **Suppression logique (normale, `POST /customers/{id}/delete`) :** autorisée même si le client possède des commandes (`sales_order`). La ligne reste en base avec `delete_at = datetime('now')` : le client disparaît des listes actives, recherches et sélections de nouvelles commandes, tout en préservant l'intégrité des commandes existantes (`INNER JOIN customer` et clé étrangère `sales_order.customer_id`).
+- **Suppression définitive (`POST /customers/{id}/force-delete`, réservée au rôle `ADMIN`) :** **blocage** si le client est lié à au moins une commande (`sales_order.customer_id` en `ON DELETE RESTRICT` + vérification explicite `Customer::hasOrders()`), avec affichage d'un message explicite sans trace technique. En l'absence de commande liée, la ligne est physiquement supprimée (`DELETE FROM customer`). Une suppression en cascade détruirait l'historique des ventes et fausserait le chiffre d'affaires.
 
 ---
 
