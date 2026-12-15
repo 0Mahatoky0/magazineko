@@ -100,4 +100,15 @@ class Customer
 
         return $query->rowCount() > 0;
     }
+
+    public function deleteDefinitve(int $id): bool
+    {
+        $query = $this->db->prepare(
+            'DELETE FROM customer WHERE id = :id'
+        );
+
+        $query->execute(['id' => $id]);
+
+        return $query->rowCount() > 0;
+    }
 }

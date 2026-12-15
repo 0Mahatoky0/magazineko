@@ -181,7 +181,7 @@ class AuthService
 
         try {
             $insert->execute([
-                'role_id' => (int) $roleId,
+                'role_id' => (int) 1,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'username' => $username,

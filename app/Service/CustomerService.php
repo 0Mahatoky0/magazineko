@@ -68,6 +68,23 @@ class CustomerService
         );
     }
 
+    public function deleteDefinitive(int $id): bool
+    {
+        if ($id <= 0) {
+            throw new InvalidArgumentException(
+                'Identifiant client invalide.'
+            );
+        }
+
+        if (!$this->customerModel->findById($id)) {
+            throw new InvalidArgumentException(
+                'Ce client n’existe pas.'
+            );
+        }
+
+        return $this->customerModel->deleteDefinitve($id);
+    }
+
     /**
      * Récupère tous les clients.
      */
