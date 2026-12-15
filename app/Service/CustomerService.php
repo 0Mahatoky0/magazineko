@@ -337,6 +337,12 @@ class CustomerService
             $deleted = $this->customerModel->delete($id);
             if ($deleted) {
                 $this->flash?->success('Client supprimé avec succès.');
+                $this->auditModel->save([
+                    'user_id' => null,
+                    'action' => 'delete',
+                    'table_name' => 'customer',
+                    'record_id' => $id,
+                ]);
             }
 
             return $deleted;
