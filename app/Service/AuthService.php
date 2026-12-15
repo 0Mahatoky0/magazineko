@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Model\User;
+use App\Model\AuditLog;
 use Exception;
 use PDO;
 use PDOException;
@@ -11,11 +12,13 @@ class AuthService
 {
     private PDO $db;
     private ?Flash $flash;
+    private AuditLog $auditModel;
 
     public function __construct(PDO $db, ?Flash $flash = null)
     {
         $this->db = $db;
         $this->flash = $flash;
+        $this->auditModel = new AuditLog($db);
     }
 
     /**
@@ -40,6 +43,7 @@ class AuthService
             ->required('password', 'Le mot de passe');
 
         if ($validator->fails()) {
+
             $errors = $validator->errors();
             $this->flash?->setErrors($errors);
             $this->flash?->setOld(['identifier' => $identifier]);
@@ -68,6 +72,12 @@ class AuthService
         if (!$userData || !password_verify($password, $userData['password_hash'])) {
             $message = 'Identifiant ou mot de passe incorrect.';
             $this->flash?->error($message);
+            $this->auditModel->save([
+                'user_id' => null,
+                'action' => 'login_failed',
+                'table_name' => 'user',
+                'record_id' => null,
+            ]);
             throw new Exception($message);
         }
 
